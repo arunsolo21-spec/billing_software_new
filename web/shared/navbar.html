@@ -1,0 +1,160 @@
+<nav class="bg-white shadow-md border-b border-gray-200 w-full z-50 relative">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex justify-between h-16">
+            
+            <div class="flex">
+                <div class="flex-shrink-0 flex items-center cursor-pointer" onclick="goHome()">
+                    <div class="w-8 h-8 rounded bg-indigo-600 flex items-center justify-center text-white mr-2">
+                        <i class="fas fa-store"></i>
+                    </div>
+                    <div>
+                        <span class="font-bold text-xl text-gray-800 tracking-tight">RetailPro</span>
+                        <span class="text-xs text-indigo-600 font-semibold block leading-none" id="navRoleBadge">Loading...</span>
+                    </div>
+                </div>
+
+                <div class="hidden sm:ml-8 sm:flex sm:space-x-4" id="navLinksContainer">
+                    </div>
+            </div>
+
+            <div class="flex items-center space-x-4">
+                
+                <div class="hidden md:block text-right mr-4 border-r border-gray-200 pr-4">
+                    <p class="text-sm font-bold text-gray-700" id="navClockTime">00:00:00</p>
+                    <p class="text-xs text-gray-500" id="navClockDate">Mon, Jan 1</p>
+                </div>
+
+                <div class="relative ml-3">
+                    <div class="flex items-center">
+                        <span class="hidden md:block text-sm font-medium text-gray-700 mr-2 text-right">
+                            <span class="block" id="navUserName">User</span>
+                            <span class="block text-xs text-gray-400" id="navUserStatus">Active</span>
+                        </span>
+                        <button onclick="toggleUserMenu()" class="max-w-xs bg-gray-100 flex items-center text-sm rounded-full focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 p-1 hover:bg-gray-200 transition-colors">
+                            <div class="h-8 w-8 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center font-bold" id="navUserInitial">
+                                U
+                            </div>
+                        </button>
+                    </div>
+
+                    <div id="userMenuDropdown" class="hidden origin-top-right absolute right-0 mt-2 w-48 rounded-md shadow-lg py-1 bg-white ring-1 ring-black ring-opacity-5 focus:outline-none z-50">
+                        <div class="px-4 py-2 border-b border-gray-100 md:hidden">
+                            <p class="text-sm font-medium text-gray-900" id="mobileUserName">User</p>
+                            <p class="text-xs text-gray-500" id="mobileUserRole">Role</p>
+                        </div>
+                        <a href="#" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">
+                            <i class="fas fa-user-circle mr-2 text-gray-400"></i> Profile
+                        </a>
+                        <a href="#" onclick="navLogout()" class="block px-4 py-2 text-sm text-red-600 hover:bg-red-50 font-medium">
+                            <i class="fas fa-sign-out-alt mr-2"></i> Sign out
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</nav>
+
+<script>
+    (function initNavbar() {
+        // 1. Get User Data
+        const userStr = localStorage.getItem('user');
+        if (!userStr) return; // Not logged in, handled by page logic usually
+        
+        const user = JSON.parse(userStr);
+        const role = user.role || 'guest';
+        
+        // 2. Update UI: User Info
+        document.getElementById('navRoleBadge').textContent = role.toUpperCase();
+        document.getElementById('navUserName').textContent = user.full_name || user.username;
+        document.getElementById('mobileUserName').textContent = user.full_name || user.username;
+        document.getElementById('mobileUserRole').textContent = role;
+        
+        const initial = (user.full_name || user.username).charAt(0).toUpperCase();
+        document.getElementById('navUserInitial').textContent = initial;
+
+        // 3. Generate Links Based on Role
+        const container = document.getElementById('navLinksContainer');
+        container.innerHTML = ''; // Clear
+
+        let links = [];
+
+        if (role === 'admin') {
+            links = [
+                { name: 'Dashboard', href: '/admin/dashboard.html', icon: 'fa-tachometer-alt' },
+                { name: 'Inventory', href: '/admin/inventory.html', icon: 'fa-boxes' },
+                { name: 'Suppliers', href: '/admin/suppliers.html', icon: 'fa-truck' },
+                { name: 'Reports', href: '/admin/reports.html', icon: 'fa-chart-line' },
+                { name: 'Users', href: '/admin/users.html', icon: 'fa-users' },
+                { name: 'Settings', href: '/admin/settings.html', icon: 'fa-cog' }
+            ];
+        } else if (role === 'cashier') {
+            links = [
+                { name: 'POS Terminal', href: '/cashier/pos.html', icon: 'fa-cash-register' },
+                { name: 'Search Item', href: '#', icon: 'fa-search', onclick: "alert('Press F4 to search')" }
+            ];
+        }
+
+        // Determine current page for 'active' state
+        const currentPath = window.location.pathname;
+
+        links.forEach(link => {
+            const isActive = currentPath.includes(link.href);
+            const a = document.createElement('a');
+            a.href = link.href;
+            a.className = isActive 
+                ? "inline-flex items-center px-1 pt-1 border-b-2 border-indigo-500 text-sm font-medium text-gray-900"
+                : "inline-flex items-center px-1 pt-1 border-b-2 border-transparent text-sm font-medium text-gray-500 hover:text-gray-700 hover:border-gray-300 transition-colors";
+            
+            a.innerHTML = `<i class="fas ${link.icon} mr-2 ${isActive ? 'text-indigo-600' : 'text-gray-400'}"></i> ${link.name}`;
+            
+            if (link.onclick) a.setAttribute('onclick', link.onclick);
+            
+            container.appendChild(a);
+        });
+
+        // 4. Clock Functionality
+        function updateClock() {
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString('en-US', { hour12: true });
+            const dateStr = now.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+            
+            const timeEl = document.getElementById('navClockTime');
+            const dateEl = document.getElementById('navClockDate');
+            
+            if(timeEl) timeEl.textContent = timeStr;
+            if(dateEl) dateEl.textContent = dateStr;
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+
+        // 5. Global Functions attached to window for buttons to work
+        window.toggleUserMenu = function() {
+            const menu = document.getElementById('userMenuDropdown');
+            menu.classList.toggle('hidden');
+        };
+
+        // Close menu when clicking outside
+        document.addEventListener('click', function(event) {
+            const menu = document.getElementById('userMenuDropdown');
+            const btn = document.querySelector('button[onclick="toggleUserMenu()"]');
+            
+            if (menu && !menu.classList.contains('hidden') && !menu.contains(event.target) && !btn.contains(event.target)) {
+                menu.classList.add('hidden');
+            }
+        });
+
+        window.navLogout = function() {
+            localStorage.removeItem('token');
+            localStorage.removeItem('user');
+            window.location.href = '/';
+        };
+
+        window.goHome = function() {
+            const u = JSON.parse(localStorage.getItem('user') || '{}');
+            if (u.role === 'admin') window.location.href = '/admin/dashboard.html';
+            else window.location.href = '/cashier/pos.html';
+        };
+
+    })();
+</script>

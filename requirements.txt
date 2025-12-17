@@ -1,0 +1,10 @@
+flask
+flask-cors
+jinja2
+python-escpos      # Required for thermal printer communication
+weasyprint         # Required for HTML to PDF conversion
+pandas             # Required for report generation and data analysis
+openpyxl           # Required by pandas to write .xlsx files
+python-barcode     # Required for barcode image generation
+qrcode[pil]        # Required for QR code generation
+pillow             # Image processing dependency for drivers

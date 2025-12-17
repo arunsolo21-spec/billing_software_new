@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Invoice {{ invoice.invoice_number }}</title>
+    <style>
+        body { font-family: 'Courier New', monospace; font-size: 12px; margin: 0; padding: 10px; }
+        .header { text-align: center; margin-bottom: 10px; }
+        .shop-name { font-size: 16px; font-weight: bold; }
+        .shop-address { font-size: 10px; }
+        .invoice-info { margin: 10px 0; }
+        .items-table { width: 100%; border-collapse: collapse; margin: 10px 0; }
+        .items-table th, .items-table td { border-bottom: 1px dashed #ccc; padding: 4px 2px; }
+        .items-table th { text-align: left; }
+        .items-table td { text-align: right; }
+        .items-table td:first-child { text-align: left; }
+        .totals { margin-top: 10px; }
+        .total-row { display: flex; justify-content: space-between; margin: 2px 0; }
+        .footer { text-align: center; margin-top: 20px; font-size: 10px; }
+        .barcode { text-align: center; margin-top: 10px; }
+        @media print { 
+            body { width: 80mm; } 
+            .no-print { display: none; }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="shop-name">{{ invoice.shop_name }}</div>
+        <div class="shop-address">{{ invoice.shop_address }}</div>
+        <div>Phone: {{ invoice.shop_phone }} | GSTIN: {{ invoice.shop_gstin }}</div>
+    </div>
+    
+    <hr>
+    
+    <div class="invoice-info">
+        <div><strong>Invoice:</strong> {{ invoice.invoice_number }}</div>
+        <div><strong>Date:</strong> {{ invoice.invoice_date }}</div>
+        <div><strong>Cashier:</strong> {{ invoice.cashier_name }}</div>
+        {% if invoice.customer_name %}
+        <div><strong>Customer:</strong> {{ invoice.customer_name }}</div>
+        {% if invoice.customer_phone %}<div><strong>Phone:</strong> {{ invoice.customer_phone }}</div>{% endif %}
+        {% if invoice.customer_gstin %}<div><strong>GSTIN:</strong> {{ invoice.customer_gstin }}</div>{% endif %}
+        {% endif %}
+    </div>
+    
+    <hr>
+    
+    <table class="items-table">
+        <thead>
+            <tr>
+                <th>Item</th>
+                <th>Qty</th>
+                <th>Price</th>
+                <th>Total</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in items %}
+            <tr>
+                <td>{{ item.product_name }}</td>
+                <td>{{ item.quantity }}</td>
+                <td>{{ "%.2f"|format(item.unit_price) }}</td>
+                <td>{{ "%.2f"|format(item.total) }}</td>
+            </tr>
+            {% if item.discount > 0 %}
+            <tr>
+                <td colspan="3" style="text-align: right; font-size: 10px;">Discount</td>
+                <td style="font-size: 10px;">-{{ "%.2f"|format(item.discount) }}</td>
+            </tr>
+            {% endif %}
+            {% if item.tax_rate > 0 %}
+            <tr>
+                <td colspan="3" style="text-align: right; font-size: 10px;">GST ({{ item.tax_rate }}%)</td>
+                <td style="font-size: 10px;">{{ "%.2f"|format(item.tax_amount) }}</td>
+            </tr>
+            {% endif %}
+            {% endfor %}
+        </tbody>
+    </table>
+    
+    <hr>
+    
+    <div class="totals">
+        <div class="total-row">
+            <span>Subtotal:</span>
+            <span>{{ "%.2f"|format(invoice.subtotal) }}</span>
+        </div>
+        {% if invoice.discount > 0 %}
+        <div class="total-row">
+            <span>Discount:</span>
+            <span>-{{ "%.2f"|format(invoice.discount) }}</span>
+        </div>
+        {% endif %}
+        <div class="total-row">
+            <span>Tax:</span>
+            <span>{{ "%.2f"|format(invoice.tax_amount) }}</span>
+        </div>
+        <div class="total-row" style="font-weight: bold; border-top: 1px solid #000; padding-top: 5px;">
+            <span>Grand Total:</span>
+            <span>{{ "%.2f"|format(invoice.grand_total) }}</span>
+        </div>
+    </div>
+    
+    <div style="margin-top: 10px;">
+        <div><strong>Payment Method:</strong> {{ invoice.payment_method }}</div>
+        {% if invoice.payment_method == 'cash' %}
+        <div><strong>Cash Received:</strong> {{ "%.2f"|format(invoice.cash_received) }}</div>
+        {% if invoice.change_amount > 0 %}
+        <div><strong>Change:</strong> {{ "%.2f"|format(invoice.change_amount) }}</div>
+        {% endif %}
+        {% endif %}
+    </div>
+    
+    <div class="barcode">
+        <div style="font-family: 'Libre Barcode 128', cursive; font-size: 24px;">
+            *{{ invoice.invoice_number }}*
+        </div>
+    </div>
+    
+    <div class="footer">
+        <hr>
+        <div>Thank you for your business!</div>
+        <div>Please retain this receipt for warranty purposes</div>
+    </div>
+    
+    <div class="no-print" style="margin-top: 20px; text-align: center;">
+        <button onclick="window.print()">Print Receipt</button>
+        <button onclick="window.close()">Close</button>
+    </div>
+</body>
+</html>

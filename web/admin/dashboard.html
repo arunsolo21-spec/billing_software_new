@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RetailPro - Admin Dashboard</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="/js/auth.js"></script>
+    <script src="/js/admin-router.js"></script>
+    <script src="/js/admin-dashboard.js"></script>
+
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        .nav-item.active { background-color: #4338ca; border-right: 4px solid #818cf8; }
+        /* Custom scrollbar for tables */
+        .scroller::-webkit-scrollbar { width: 6px; height: 6px; }
+        .scroller::-webkit-scrollbar-thumb { background-color: #cbd5e1; border-radius: 4px; }
+        .scroller::-webkit-scrollbar-track { background-color: #f1f5f9; }
+    </style>
+</head>
+<body class="bg-gray-100 flex h-screen overflow-hidden">
+
+    <aside class="w-64 bg-gray-900 text-white flex-shrink-0 hidden md:flex flex-col">
+        <div class="p-6 border-b border-gray-800 flex items-center">
+            <div class="w-8 h-8 rounded bg-indigo-500 flex items-center justify-center mr-3">
+                <i class="fas fa-store"></i>
+            </div>
+            <div>
+                <h1 class="text-xl font-bold tracking-wide">RetailPro</h1>
+                <p class="text-xs text-gray-400">Admin Control Center</p>
+            </div>
+        </div>
+
+        <nav class="flex-1 mt-6 overflow-y-auto">
+            <a href="dashboard.html" class="nav-item active flex items-center px-6 py-3 text-white bg-gray-800 hover:bg-gray-800 transition-colors">
+                <i class="fas fa-tachometer-alt w-6"></i>
+                <span class="font-medium">Dashboard</span>
+            </a>
+            <a href="inventory.html" class="nav-item flex items-center px-6 py-3 text-gray-400 hover:bg-gray-800 hover:text-white transition-colors">
+                <i class="fas fa-boxes w-6"></i>
+                <span>Inventory</span>
+            </a>
+            <a href="suppliers.html" class="nav-item flex items-center px-6 py-3 text-gray-400 hover:bg-gray-800 hover:text-white transition-colors">
+                <i class="fas fa-truck w-6"></i>
+                <span>Suppliers</span>
+            </a>
+            <a href="reports.html" class="nav-item flex items-center px-6 py-3 text-gray-400 hover:bg-gray-800 hover:text-white transition-colors">
+                <i class="fas fa-chart-line w-6"></i>
+                <span>Reports</span>
+            </a>
+            <a href="users.html" class="nav-item flex items-center px-6 py-3 text-gray-400 hover:bg-gray-800 hover:text-white transition-colors">
+                <i class="fas fa-users w-6"></i>
+                <span>Users</span>
+            </a>
+            <a href="settings.html" class="nav-item flex items-center px-6 py-3 text-gray-400 hover:bg-gray-800 hover:text-white transition-colors">
+                <i class="fas fa-cog w-6"></i>
+                <span>Settings</span>
+            </a>
+        </nav>
+
+        <div class="p-4 border-t border-gray-800">
+            <button onclick="logout()" class="flex items-center w-full px-4 py-2 text-sm font-medium text-red-400 bg-gray-800 rounded-lg hover:bg-red-500 hover:text-white transition-colors">
+                <i class="fas fa-sign-out-alt w-5"></i>
+                Logout
+            </button>
+        </div>
+    </aside>
+
+    <main class="flex-1 flex flex-col h-screen overflow-hidden relative">
+        
+        <header class="bg-white shadow-sm z-10 px-8 py-4 flex justify-between items-center">
+            <h2 class="text-2xl font-bold text-gray-800">Overview</h2>
+            <div class="flex items-center space-x-4">
+                <div class="text-right hidden sm:block">
+                    <p class="text-sm text-gray-500" id="currentDate">Loading...</p>
+                    <p class="text-xs font-bold text-gray-700" id="userName">Admin</p>
+                </div>
+                <div class="h-10 w-10 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-600 font-bold border border-indigo-200">
+                    A
+                </div>
+            </div>
+        </header>
+
+        <div class="flex-1 overflow-x-hidden overflow-y-auto bg-gray-50 p-8 scroller">
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+                <div class="bg-white rounded-xl shadow-sm p-6 border-l-4 border-blue-500 relative overflow-hidden">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Today's Sales</p>
+                            <h3 class="text-2xl font-bold text-gray-800 mt-1" id="kpiSales">₹ 0.00</h3>
+                            <p class="text-xs text-gray-500 mt-2">
+                                <span class="text-green-500 font-bold" id="kpiGrowth"><i class="fas fa-arrow-up"></i> 0%</span> vs yesterday
+                            </p>
+                        </div>
+                        <div class="p-3 rounded-lg bg-blue-50 text-blue-500">
+                            <i class="fas fa-rupee-sign text-xl"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-xl shadow-sm p-6 border-l-4 border-indigo-500">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Transactions</p>
+                            <h3 class="text-2xl font-bold text-gray-800 mt-1" id="kpiTransactions">0</h3>
+                            <p class="text-xs text-gray-500 mt-2">Processed today</p>
+                        </div>
+                        <div class="p-3 rounded-lg bg-indigo-50 text-indigo-500">
+                            <i class="fas fa-receipt text-xl"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-xl shadow-sm p-6 border-l-4 border-red-500">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Low Stock</p>
+                            <h3 class="text-2xl font-bold text-gray-800 mt-1" id="kpiLowStock">0</h3>
+                            <p class="text-xs text-red-500 mt-2 font-medium">Action Required</p>
+                        </div>
+                        <div class="p-3 rounded-lg bg-red-50 text-red-500">
+                            <i class="fas fa-exclamation-triangle text-xl"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-xl shadow-sm p-6 border-l-4 border-green-500">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Inventory Value</p>
+                            <h3 class="text-2xl font-bold text-gray-800 mt-1" id="kpiInvValue">₹ 0.00</h3>
+                            <p class="text-xs text-gray-500 mt-2" id="kpiTotalItems">0 Items total</p>
+                        </div>
+                        <div class="p-3 rounded-lg bg-green-50 text-green-500">
+                            <i class="fas fa-warehouse text-xl"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+                <div class="bg-white rounded-xl shadow-sm p-6 lg:col-span-2">
+                    <h3 class="text-lg font-bold text-gray-800 mb-4">Sales Trend (Last 7 Days)</h3>
+                    <div class="relative h-64 w-full">
+                        <canvas id="salesTrendChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-xl shadow-sm p-6">
+                    <h3 class="text-lg font-bold text-gray-800 mb-4">Top Performing Items</h3>
+                    <div class="relative h-64 w-full flex justify-center">
+                        <canvas id="topProductsChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                
+                <div class="bg-white rounded-xl shadow-sm overflow-hidden">
+                    <div class="px-6 py-4 border-b border-gray-100 flex justify-between items-center">
+                        <h3 class="font-bold text-gray-800">Recent Transactions</h3>
+                        <a href="reports.html" class="text-sm text-indigo-600 hover:text-indigo-800 font-medium">View All</a>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm text-left">
+                            <thead class="bg-gray-50 text-gray-500 font-medium">
+                                <tr>
+                                    <th class="px-6 py-3">Invoice #</th>
+                                    <th class="px-6 py-3">Amount</th>
+                                    <th class="px-6 py-3">Method</th>
+                                    <th class="px-6 py-3">Time</th>
+                                </tr>
+                            </thead>
+                            <tbody id="recentTxnTable" class="divide-y divide-gray-100">
+                                <tr>
+                                    <td colspan="4" class="px-6 py-8 text-center text-gray-400">Loading data...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-xl shadow-sm overflow-hidden">
+                    <div class="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-red-50">
+                        <h3 class="font-bold text-red-700"><i class="fas fa-bell mr-2"></i> Critical Low Stock</h3>
+                        <a href="inventory.html" class="text-sm text-red-600 hover:text-red-800 font-medium">Manage</a>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm text-left">
+                            <thead class="bg-gray-50 text-gray-500 font-medium">
+                                <tr>
+                                    <th class="px-6 py-3">Product Name</th>
+                                    <th class="px-6 py-3">Current</th>
+                                    <th class="px-6 py-3">Min Level</th>
+                                    <th class="px-6 py-3">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="lowStockTable" class="divide-y divide-gray-100">
+                                <tr>
+                                    <td colspan="4" class="px-6 py-8 text-center text-gray-400">Checking inventory...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </div>
+
+            <footer class="mt-8 text-center text-xs text-gray-400 pb-4">
+                &copy; 2025 RetailPro System v1.0 | Connected to Pro Backend
+            </footer>
+
+        </div>
+    </main>
+
+    <script>
+        // --- 1. Authentication Check ---
+        const token = localStorage.getItem('token');
+        const userStr = localStorage.getItem('user');
+        
+        if (!token || !userStr) {
+            window.location.href = '/'; // Redirect to login
+        }
+        
+        const user = JSON.parse(userStr);
+        if (user.role !== 'admin') {
+            alert('Unauthorized Access');
+            window.location.href = '/';
+        }
+
+        document.getElementById('userName').textContent = user.full_name || user.username;
+        document.getElementById('currentDate').textContent = new Date().toLocaleDateString('en-IN', { 
+            weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' 
+        });
+
+        // --- 2. Data Fetching & UI Update ---
+        async function fetchDashboardData() {
+            try {
+                const response = await fetch('/api/dashboard/stats', {
+                    method: 'GET',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+
+                if (response.status === 401 || response.status === 403) {
+                    logout(); // Token expired
+                    return;
+                }
+
+                const result = await response.json();
+
+                if (result.status === 'success') {
+                    updateDashboardUI(result.data);
+                } else {
+                    console.error('API Error:', result.message);
+                }
+
+            } catch (error) {
+                console.error('Network Error:', error);
+            }
+        }
+
+        function updateDashboardUI(data) {
+            // A. Update Top KPIs
+            formatCurrency('kpiSales', data.today_sales.total_sales);
+            document.getElementById('kpiTransactions').textContent = data.today_sales.transactions;
+            document.getElementById('kpiLowStock').textContent = data.low_stock_count;
+            formatCurrency('kpiInvValue', data.inventory_summary.total_investment);
+            document.getElementById('kpiTotalItems').textContent = `${data.inventory_summary.total_products} Items total`;
+
+            // Growth Rate Indicator
+            const growthElem = document.getElementById('kpiGrowth');
+            const rate = data.growth_rate;
+            if (rate >= 0) {
+                growthElem.innerHTML = `<i class="fas fa-arrow-up"></i> ${rate.toFixed(1)}%`;
+                growthElem.className = 'text-green-500 font-bold';
+            } else {
+                growthElem.innerHTML = `<i class="fas fa-arrow-down"></i> ${Math.abs(rate).toFixed(1)}%`;
+                growthElem.className = 'text-red-500 font-bold';
+            }
+
+            // B. Update Charts
+            renderSalesChart(data.sales_trend);
+            renderProductsChart(data.top_products);
+
+            // C. Recent Transactions Table
+            const txnBody = document.getElementById('recentTxnTable');
+            txnBody.innerHTML = ''; // Clear loading
+            
+            if (data.recent_transactions.length === 0) {
+                txnBody.innerHTML = `<tr><td colspan="4" class="px-6 py-4 text-center text-gray-400">No transactions today</td></tr>`;
+            } else {
+                data.recent_transactions.forEach(txn => {
+                    const row = `
+                        <tr class="hover:bg-gray-50 transition-colors">
+                            <td class="px-6 py-3 font-mono text-gray-600">${txn.invoice_number}</td>
+                            <td class="px-6 py-3 font-bold text-gray-800">₹ ${parseFloat(txn.grand_total).toFixed(2)}</td>
+                            <td class="px-6 py-3">
+                                <span class="px-2 py-1 text-xs rounded-full ${txn.payment_method === 'cash' ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700'} capitalize">
+                                    ${txn.payment_method}
+                                </span>
+                            </td>
+                            <td class="px-6 py-3 text-gray-500">${new Date(txn.invoice_date).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</td>
+                        </tr>
+                    `;
+                    txnBody.innerHTML += row;
+                });
+            }
+
+            // D. Low Stock Table
+            const stockBody = document.getElementById('lowStockTable');
+            stockBody.innerHTML = ''; // Clear loading
+
+            if (data.low_stock_products.length === 0) {
+                stockBody.innerHTML = `<tr><td colspan="4" class="px-6 py-4 text-center text-green-500"><i class="fas fa-check-circle mr-2"></i> Inventory looks good!</td></tr>`;
+            } else {
+                data.low_stock_products.forEach(item => {
+                    const row = `
+                        <tr class="hover:bg-red-50 transition-colors">
+                            <td class="px-6 py-3 font-medium text-gray-700">${item.name}</td>
+                            <td class="px-6 py-3 font-bold text-red-600">${item.stock_quantity}</td>
+                            <td class="px-6 py-3 text-gray-500">${item.min_stock}</td>
+                            <td class="px-6 py-3"><span class="text-xs bg-red-100 text-red-600 px-2 py-1 rounded border border-red-200">Restock</span></td>
+                        </tr>
+                    `;
+                    stockBody.innerHTML += row;
+                });
+            }
+        }
+
+        // --- 3. Chart Rendering Logic ---
+        let salesChartInstance = null;
+        let productsChartInstance = null;
+
+        function renderSalesChart(trendData) {
+            const ctx = document.getElementById('salesTrendChart').getContext('2d');
+            
+            // Prepare Data
+            const labels = trendData.map(d => new Date(d.date).toLocaleDateString('en-IN', {weekday: 'short'}));
+            const values = trendData.map(d => d.total_sales);
+
+            if (salesChartInstance) salesChartInstance.destroy();
+
+            salesChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Sales (₹)',
+                        data: values,
+                        borderColor: '#4f46e5', // Indigo-600
+                        backgroundColor: 'rgba(79, 70, 229, 0.1)',
+                        borderWidth: 2,
+                        tension: 0.3,
+                        fill: true,
+                        pointBackgroundColor: '#fff',
+                        pointBorderColor: '#4f46e5',
+                        pointRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { beginAtZero: true, grid: { borderDash: [2, 2] } },
+                        x: { grid: { display: false } }
+                    }
+                }
+            });
+        }
+
+        function renderProductsChart(productsData) {
+            const ctx = document.getElementById('topProductsChart').getContext('2d');
+            
+            const labels = productsData.map(p => p.name);
+            const values = productsData.map(p => p.total_revenue);
+            // Generate soft colors
+            const colors = ['#60a5fa', '#34d399', '#f87171', '#fbbf24', '#a78bfa'];
+
+            if (productsChartInstance) productsChartInstance.destroy();
+
+            productsChartInstance = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: values,
+                        backgroundColor: colors,
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '70%',
+                    plugins: {
+                        legend: { position: 'right', labels: { boxWidth: 12, usePointStyle: true } }
+                    }
+                }
+            });
+        }
+
+        // --- 4. Utilities ---
+        function formatCurrency(elementId, amount) {
+            const val = parseFloat(amount || 0);
+            document.getElementById(elementId).textContent = '₹ ' + val.toLocaleString('en-IN', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            });
+        }
+
+        function logout() {
+            localStorage.removeItem('token');
+            localStorage.removeItem('user');
+            window.location.href = '/';
+        }
+
+        // --- 5. Initialize ---
+        fetchDashboardData();
+        // Auto-refresh every 60 seconds
+        setInterval(fetchDashboardData, 60000);
+        
+    </script>
+</body>
+</html>

@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RetailPro - Secure Login</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { 
+            background: linear-gradient(135deg, #1e1e2f 0%, #2d2b42 100%);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+        }
+        .input-group:focus-within i {
+            color: #4f46e5;
+        }
+    </style>
+</head>
+<body class="h-screen flex items-center justify-center">
+
+    <div class="glass-panel p-10 rounded-2xl shadow-2xl w-96 transform transition-all hover:scale-105 duration-300">
+        
+        <div class="text-center mb-8">
+            <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-indigo-100 text-indigo-600 mb-4 shadow-inner">
+                <i class="fas fa-store text-3xl"></i>
+            </div>
+            <h1 class="text-3xl font-bold text-gray-800 tracking-tight">RetailPro</h1>
+            <p class="text-gray-500 text-sm mt-1">Management System</p>
+        </div>
+        
+        <form id="loginForm" class="space-y-6">
+            
+            <div class="relative input-group">
+                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                    <i class="fas fa-user text-gray-400 transition-colors duration-200"></i>
+                </div>
+                <input type="text" id="username" 
+                       class="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-shadow" 
+                       placeholder="Username" required autofocus>
+            </div>
+
+            <div class="relative input-group">
+                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                    <i class="fas fa-lock text-gray-400 transition-colors duration-200"></i>
+                </div>
+                <input type="password" id="password" 
+                       class="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-shadow" 
+                       placeholder="Password" required>
+            </div>
+
+            <button type="submit" 
+                    class="w-full bg-indigo-600 text-white font-bold py-3 rounded-lg hover:bg-indigo-700 transform transition-transform active:scale-95 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 shadow-lg">
+                Sign In <i class="fas fa-arrow-right ml-2"></i>
+            </button>
+
+            <div id="message" class="text-center text-sm font-medium h-6"></div>
+        </form>
+        
+        <div class="mt-8 pt-6 border-t border-gray-200 text-center">
+            <p class="text-xs text-gray-400">Default: <span class="font-mono bg-gray-100 px-1 rounded">admin</span> / <span class="font-mono bg-gray-100 px-1 rounded">admin123</span></p>
+        </div>
+    </div>
+
+    <script>
+        // Check if user is already logged in
+        window.onload = function() {
+            const token = localStorage.getItem('token');
+            const user = JSON.parse(localStorage.getItem('user') || '{}');
+            
+            if (token && user.role) {
+                // Validate session validity (optional step, typically handled by API on next request)
+                // For speed, just redirect if data exists
+                redirectUser(user.role);
+            }
+        };
+
+        const loginForm = document.getElementById('loginForm');
+        const messageDiv = document.getElementById('message');
+        const submitBtn = loginForm.querySelector('button');
+
+        loginForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            // UI Loading State
+            const originalBtnContent = submitBtn.innerHTML;
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Verifying...';
+            messageDiv.textContent = '';
+            messageDiv.className = 'text-center text-sm font-medium h-6 text-gray-500';
+
+            const username = document.getElementById('username').value.trim();
+            const password = document.getElementById('password').value;
+
+            try {
+                // Call the Backend API
+                const response = await fetch('/api/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password })
+                });
+                
+                const data = await response.json();
+                
+                if (data.success && data.user) {
+                    // 1. Success UI
+                    messageDiv.textContent = 'Login Successful!';
+                    messageDiv.className = 'text-center text-sm font-medium h-6 text-green-600';
+                    
+                    // 2. Store Session Data
+                    // Note: 'data.user.token' comes from AuthManager.login
+                    if (data.user.token) {
+                        localStorage.setItem('token', data.user.token);
+                        localStorage.setItem('user', JSON.stringify(data.user));
+                        
+                        // 3. Redirect based on Role
+                        setTimeout(() => {
+                            redirectUser(data.user.role);
+                        }, 800);
+                    } else {
+                        throw new Error("Token missing in response");
+                    }
+                } else {
+                    // Failure UI
+                    throw new Error(data.error || 'Invalid credentials');
+                }
+
+            } catch (error) {
+                console.error('Login Error:', error);
+                messageDiv.textContent = error.message;
+                messageDiv.className = 'text-center text-sm font-medium h-6 text-red-500';
+                
+                // Shake Animation
+                const panel = document.querySelector('.glass-panel');
+                panel.classList.add('animate-pulse');
+                setTimeout(() => panel.classList.remove('animate-pulse'), 500);
+                
+                // Reset Button
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = originalBtnContent;
+            }
+        });
+
+        function redirectUser(role) {
+            if (role === 'admin') {
+                window.location.href = '/admin'; // Routes to web/admin/dashboard.html
+            } else if (role === 'cashier') {
+                window.location.href = '/cashier'; // Routes to web/cashier/pos.html
+            } else {
+                messageDiv.textContent = 'Unknown role: ' + role;
+                messageDiv.className = 'text-red-500';
+                submitBtn.disabled = false;
+            }
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RetailPro - POS Terminal</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        body { font-family: 'Segoe UI', system-ui, sans-serif; overflow: hidden; }
+        
+        /* Custom Scrollbar */
+        .scroller::-webkit-scrollbar { width: 6px; }
+        .scroller::-webkit-scrollbar-thumb { background-color: #cbd5e1; border-radius: 4px; }
+        .scroller::-webkit-scrollbar-track { background-color: transparent; }
+
+        /* Animations */
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateX(10px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+        .cart-item { animation: slideIn 0.2s ease-out; }
+
+        /* Scanner animation */
+        .scanner-active { animation: pulse-border 1.5s infinite; }
+        @keyframes pulse-border {
+            0% { border-color: #6366f1; box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.4); }
+            70% { border-color: #6366f1; box-shadow: 0 0 0 10px rgba(99, 102, 241, 0); }
+            100% { border-color: #6366f1; box-shadow: 0 0 0 0 rgba(99, 102, 241, 0); }
+        }
+
+        /* Monospace for amounts */
+        .mono { font-family: 'Courier New', monospace; }
+        
+        /* Highlight active product */
+        .product-card.active { border-color: #6366f1; box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.2); }
+        
+        /* Cashier theme colors */
+        .bg-cashier { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+    </style>
+</head>
+<body class="bg-gray-900 h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="h-16 bg-gray-800 shadow-lg flex items-center justify-between px-6 z-10">
+        <div class="flex items-center">
+            <div class="w-10 h-10 bg-gradient-to-r from-indigo-500 to-purple-500 rounded-lg flex items-center justify-center text-white mr-3">
+                <i class="fas fa-cash-register"></i>
+            </div>
+            <div>
+                <h1 class="text-xl font-bold text-white tracking-tight">RetailPro POS</h1>
+                <div class="flex items-center text-xs text-green-400 font-semibold">
+                    <span class="w-2 h-2 bg-green-400 rounded-full mr-1 animate-pulse"></span> Online
+                </div>
+            </div>
+        </div>
+
+        <div class="flex items-center space-x-6">
+            <div class="text-right hidden sm:block">
+                <p class="text-lg font-bold text-gray-200 leading-none" id="clockTime">00:00:00</p>
+                <p class="text-xs text-gray-400" id="clockDate">Loading...</p>
+            </div>
+            
+            <div class="flex items-center border-l border-gray-700 pl-6">
+                <div class="mr-3 text-right">
+                    <p class="text-sm font-bold text-white" id="cashierName">Cashier</p>
+                    <p class="text-xs text-gray-400">Terminal #1</p>
+                </div>
+                <button onclick="logout()" class="p-2 text-gray-400 hover:text-red-400 transition-colors" title="Logout">
+                    <i class="fas fa-power-off fa-lg"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <div class="flex flex-1 overflow-hidden">
+        
+        <!-- Left Panel: Products -->
+        <div class="w-2/3 flex flex-col border-r border-gray-800 bg-gray-900">
+            
+            <!-- Search and Controls -->
+            <div class="p-4 bg-gray-800 border-b border-gray-700 flex space-x-4">
+                <div class="relative flex-1">
+                    <i class="fas fa-search absolute left-4 top-3.5 text-gray-400"></i>
+                    <input type="text" id="searchInput" 
+                        class="w-full pl-11 pr-4 py-3 bg-gray-700 text-white border-transparent focus:bg-gray-600 focus:ring-2 focus:ring-indigo-500 rounded-xl placeholder-gray-400 transition-all" 
+                        placeholder="Search items by name, barcode, or category (F4)...">
+                    <div class="absolute right-3 top-2.5 px-2 py-1 bg-gray-600 rounded text-xs text-gray-300 font-mono">F4</div>
+                </div>
+                
+                <button onclick="toggleScannerMode()" id="scannerBtn" 
+                    class="px-4 py-3 bg-gray-700 text-gray-300 rounded-xl hover:bg-indigo-600 hover:text-white transition-colors flex items-center border border-transparent">
+                    <i class="fas fa-barcode text-xl mr-2"></i>
+                    <span class="text-sm font-medium">Scanner</span>
+                </button>
+            </div>
+
+            <!-- Product Grid -->
+            <div class="flex-1 overflow-y-auto p-4 scroller" id="productGridWrapper">
+                <div id="productGrid" class="grid grid-cols-3 xl:grid-cols-4 gap-4">
+                    <div class="col-span-full flex flex-col items-center justify-center h-64 text-gray-500">
+                        <i class="fas fa-spinner fa-spin text-4xl mb-4"></i>
+                        <p>Loading catalog...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Panel: Cart -->
+        <div class="w-1/3 bg-gray-800 flex flex-col shadow-2xl z-20">
+            
+            <!-- Cart Header -->
+            <div class="p-4 border-b border-gray-700 bg-gray-900 flex justify-between items-center">
+                <h2 class="font-bold text-white flex items-center">
+                    <i class="fas fa-shopping-cart text-indigo-400 mr-2"></i> Current Sale
+                </h2>
+                <button onclick="clearCart()" class="text-xs text-red-400 hover:text-red-300 font-medium uppercase tracking-wide">
+                    <i class="fas fa-trash mr-1"></i> Clear
+                </button>
+            </div>
+
+            <!-- Cart Items -->
+            <div class="flex-1 overflow-y-auto p-2 scroller" id="cartContainer">
+                <div class="h-full flex flex-col items-center justify-center text-gray-500">
+                    <i class="fas fa-basket-shopping text-6xl mb-4 opacity-50"></i>
+                    <p class="font-medium">Cart is empty</p>
+                    <p class="text-xs mt-1">Scan item or select from grid</p>
+                </div>
+            </div>
+
+            <!-- Cart Summary -->
+            <div class="bg-gray-900 p-4 border-t border-gray-700 space-y-3">
+                <div class="flex justify-between text-sm text-gray-300">
+                    <span>Subtotal</span>
+                    <span class="font-medium mono" id="summSubtotal">₹ 0.00</span>
+                </div>
+                <div class="flex justify-between text-sm text-gray-300">
+                    <span>Tax (GST)</span>
+                    <span class="font-medium mono" id="summTax">₹ 0.00</span>
+                </div>
+                <div class="flex justify-between text-sm text-gray-300">
+                    <span>Discount</span>
+                    <span class="font-medium text-green-400 mono" id="summDiscount">- ₹ 0.00</span>
+                </div>
+                <div class="flex justify-between items-center pt-3 border-t border-gray-700 mt-2">
+                    <span class="font-bold text-white text-lg">TOTAL</span>
+                    <span class="text-2xl font-bold text-indigo-400 mono" id="summTotal">₹ 0.00</span>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="p-4 grid grid-cols-2 gap-3 bg-gray-800 border-t border-gray-700">
+                <button onclick="holdSale()" class="py-4 rounded-xl bg-gray-700 text-gray-300 font-bold hover:bg-gray-600 transition-colors flex items-center justify-center">
+                    <i class="fas fa-pause mr-2"></i> Hold
+                </button>
+                <button onclick="openCheckoutModal()" class="py-4 rounded-xl bg-gradient-to-r from-green-500 to-emerald-600 text-white font-bold hover:from-green-600 hover:to-emerald-700 shadow-lg shadow-green-900/30 transition-all active:scale-95 flex items-center justify-center">
+                    <i class="fas fa-credit-card mr-2"></i> Pay Now <span class="text-green-200 ml-1">(F2)</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Checkout Modal -->
+    <div id="checkoutModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm hidden items-center justify-center z-50">
+        <div class="bg-gray-800 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden transform transition-all scale-100 border border-gray-700">
+            <div class="bg-gradient-to-r from-indigo-600 to-purple-600 p-6 text-white text-center">
+                <h3 class="text-lg font-medium opacity-90">Total Payable</h3>
+                <h2 class="text-4xl font-bold mt-2 mono" id="modalTotal">₹ 0.00</h2>
+            </div>
+            
+            <div class="p-6">
+                <label class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3 block">Payment Method</label>
+                <div class="grid grid-cols-3 gap-3 mb-6">
+                    <button onclick="setPaymentMethod('cash')" id="pm-cash" class="payment-btn active p-3 rounded-lg border-2 border-indigo-500 bg-indigo-900/30 text-white flex flex-col items-center justify-center">
+                        <i class="fas fa-money-bill-wave text-xl mb-1"></i>
+                        <span class="text-xs font-bold">Cash</span>
+                    </button>
+                    <button onclick="setPaymentMethod('upi')" id="pm-upi" class="payment-btn p-3 rounded-lg border-2 border-gray-700 hover:border-indigo-500 text-gray-400 flex flex-col items-center justify-center">
+                        <i class="fas fa-qrcode text-xl mb-1"></i>
+                        <span class="text-xs font-bold">UPI</span>
+                    </button>
+                    <button onclick="setPaymentMethod('card')" id="pm-card" class="payment-btn p-3 rounded-lg border-2 border-gray-700 hover:border-indigo-500 text-gray-400 flex flex-col items-center justify-center">
+                        <i class="fas fa-credit-card text-xl mb-1"></i>
+                        <span class="text-xs font-bold">Card</span>
+                    </button>
+                </div>
+
+                <div id="cashInputSection" class="mb-6">
+                    <label class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2 block">Cash Received</label>
+                    <div class="relative">
+                        <span class="absolute left-4 top-3.5 text-gray-300 font-bold">₹</span>
+                        <input type="number" id="cashReceived" oninput="calculateChange()" 
+                            class="w-full pl-8 pr-4 py-3 bg-gray-700 border border-gray-600 rounded-lg text-lg font-bold text-white focus:ring-2 focus:ring-indigo-500 outline-none placeholder-gray-500"
+                            placeholder="0.00" step="0.01" min="0">
+                    </div>
+                    <div class="flex justify-between items-center mt-3 p-3 bg-gray-900 rounded-lg border border-gray-700">
+                        <span class="text-sm font-bold text-gray-400">Change to Return:</span>
+                        <span class="text-lg font-bold text-green-400 mono" id="changeAmount">₹ 0.00</span>
+                    </div>
+                </div>
+
+                <div class="flex space-x-3">
+                    <button onclick="closeCheckoutModal()" class="flex-1 py-3 bg-gray-700 text-gray-300 font-bold rounded-lg hover:bg-gray-600 border border-gray-600">
+                        <i class="fas fa-times mr-2"></i> Cancel
+                    </button>
+                    <button onclick="processPayment()" id="confirmPayBtn" class="flex-1 py-3 bg-gradient-to-r from-green-500 to-emerald-600 text-white font-bold rounded-lg hover:from-green-600 hover:to-emerald-700 shadow-lg shadow-green-900/30">
+                        <i class="fas fa-check-circle mr-2"></i> Confirm Payment
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Receipt Preview Modal -->
+    <div id="receiptModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm hidden items-center justify-center z-50">
+        <div class="bg-white rounded-lg shadow-2xl w-full max-w-md overflow-hidden transform transition-all scale-100">
+            <div class="bg-gray-800 p-4 flex justify-between items-center">
+                <h3 class="text-lg font-bold text-white">Invoice Receipt</h3>
+                <button onclick="closeReceiptModal()" class="text-gray-300 hover:text-white">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            
+            <div class="p-6 bg-white">
+                <div class="text-center mb-6">
+                    <h2 class="text-xl font-bold">Retail Pro Store</h2>
+                    <p class="text-sm text-gray-600">123 Main Street, Chennai - 600001</p>
+                    <p class="text-sm text-gray-600">Phone: +91 9876543210</p>
+                    <p class="text-sm text-gray-600">GSTIN: 33ABCDE1234F1Z5</p>
+                    <p class="text-sm text-gray-600">State: Tamil Nadu (33)</p>
+                </div>
+                
+                <div class="border-t border-b border-gray-300 py-3 mb-4">
+                    <div class="flex justify-between text-sm">
+                        <span class="font-semibold">Invoice No :</span>
+                        <span class="font-mono" id="receiptInvoiceNumber">INV-20251217-0000</span>
+                    </div>
+                    <div class="flex justify-between text-sm mt-1">
+                        <span class="font-semibold">Date :</span>
+                        <span class="font-mono" id="receiptDate">17-12-2025 20:00</span>
+                    </div>
+                </div>
+                
+                <!-- Items Table -->
+                <div class="mb-4">
+                    <div class="grid grid-cols-12 text-xs font-bold border-b border-gray-300 pb-1 mb-2">
+                        <div class="col-span-5">Item Name</div>
+                        <div class="col-span-2 text-center">Qty</div>
+                        <div class="col-span-2 text-right">Rate</div>
+                        <div class="col-span-3 text-right">Amount</div>
+                    </div>
+                    <div id="receiptItems" class="space-y-1">
+                        <!-- Items will be added here -->
+                    </div>
+                </div>
+                
+                <!-- Totals -->
+                <div class="border-t border-gray-300 pt-3 space-y-2">
+                    <div class="flex justify-between text-sm">
+                        <span class="font-semibold">Taxable Value</span>
+                        <span class="font-mono" id="receiptTaxableValue">₹ 0.00</span>
+                    </div>
+                    
+                    <!-- GST Breakdown -->
+                    <div id="receiptGstBreakdown" class="space-y-1 text-xs">
+                        <!-- GST breakdown will be added here -->
+                    </div>
+                    
+                    <div class="flex justify-between text-sm border-t border-gray-300 pt-2">
+                        <span class="font-semibold">Total GST</span>
+                        <span class="font-mono" id="receiptTotalGst">₹ 0.00</span>
+                    </div>
+                    
+                    <div class="flex justify-between text-lg font-bold border-t border-gray-300 pt-3 mt-2">
+                        <span>Grand Total</span>
+                        <span class="font-mono" id="receiptGrandTotal">₹ 0.00</span>
+                    </div>
+                    
+                    <!-- Payment Info -->
+                    <div class="border-t border-gray-300 pt-3 mt-3 space-y-2">
+                        <div class="flex justify-between text-sm">
+                            <span class="font-semibold">Payment Mode :</span>
+                            <span class="font-mono" id="receiptPaymentMode">Cash</span>
+                        </div>
+                        <div class="flex justify-between text-sm">
+                            <span class="font-semibold">Cash Received</span>
+                            <span class="font-mono" id="receiptCashReceived">₹ 0.00</span>
+                        </div>
+                        <div class="flex justify-between text-sm font-bold">
+                            <span>Change Due</span>
+                            <span class="text-green-600 font-mono" id="receiptChangeDue">₹ 0.00</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Footer -->
+                <div class="text-center mt-6 pt-4 border-t border-gray-300">
+                    <p class="text-sm font-semibold">Thank you! Visit Again 😊</p>
+                </div>
+            </div>
+            
+            <div class="bg-gray-100 p-4 flex justify-center space-x-3">
+                <button onclick="printReceipt()" class="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 font-medium">
+                    <i class="fas fa-print mr-2"></i> Print
+                </button>
+                <button onclick="closeReceiptModal()" class="px-4 py-2 border border-gray-300 text-gray-700 rounded hover:bg-gray-200 font-medium">
+                    Close
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- GLOBAL STATE ---
+        let cart = [];
+        let allProducts = [];
+        let currentPaymentMethod = 'cash';
+        let currentUser = null;
+        let currentInvoice = null;
+
+        // --- 1. INITIALIZATION ---
+        window.onload = async function() {
+            // Auth Check
+            const token = localStorage.getItem('token');
+            const userStr = localStorage.getItem('user');
+            if (!token || !userStr) window.location.href = '/';
+            currentUser = JSON.parse(userStr);
+            document.getElementById('cashierName').textContent = currentUser.full_name.split(' ')[0];
+
+            // Start Clock
+            updateClock();
+            setInterval(updateClock, 1000);
+
+            // Load Data
+            await loadProducts();
+            
+            // Focus Search
+            document.getElementById('searchInput').focus();
+            
+            // Load held sale if exists
+            const heldSale = localStorage.getItem('heldSale');
+            if (heldSale) {
+                if (confirm("A sale is on hold. Load it?")) {
+                    cart = JSON.parse(heldSale);
+                    renderCart();
+                }
+            }
+        };
+
+        function updateClock() {
+            const now = new Date();
+            document.getElementById('clockTime').textContent = now.toLocaleTimeString('en-IN', { hour12: false });
+            document.getElementById('clockDate').textContent = now.toLocaleDateString('en-IN', { 
+                weekday: 'short', 
+                day: 'numeric', 
+                month: 'short' 
+            });
+        }
+
+        async function loadProducts() {
+            try {
+                const response = await fetch('/api/products', {
+                    headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+                });
+                const data = await response.json();
+                
+                if (data.products) {
+                    allProducts = data.products;
+                    renderProducts(allProducts);
+                }
+            } catch (err) {
+                console.error("Failed to load products", err);
+                document.getElementById('productGrid').innerHTML = '<p class="col-span-4 text-center text-red-400">Failed to load products</p>';
+            }
+        }
+
+        // --- 2. RENDER FUNCTIONS ---
+        function renderProducts(products) {
+            const grid = document.getElementById('productGrid');
+            grid.innerHTML = '';
+
+            if (products.length === 0) {
+                grid.innerHTML = `<div class="col-span-full text-center py-10 text-gray-500">No products found</div>`;
+                return;
+            }
+
+            products.forEach(p => {
+                const stock = p.stock_quantity || 0;
+                const isLow = stock < 5;
+                const stockClass = isLow ? 'text-red-400 bg-red-900/30' : 'text-green-400 bg-green-900/30';
+                
+                const card = document.createElement('div');
+                card.className = "bg-gray-800 p-4 rounded-xl border border-gray-700 hover:border-indigo-500 hover:shadow-lg hover:shadow-indigo-900/20 cursor-pointer transition-all active:scale-95 flex flex-col justify-between h-40";
+                card.onclick = () => addToCart(p);
+                
+                card.innerHTML = `
+                    <div>
+                        <div class="flex justify-between items-start mb-2">
+                            <span class="text-xs font-bold px-2 py-1 rounded ${stockClass}">${stock} in stock</span>
+                            ${p.barcode ? `<i class="fas fa-barcode text-gray-500"></i>` : ''}
+                        </div>
+                        <h3 class="font-bold text-white line-clamp-2 leading-tight text-sm">${p.name}</h3>
+                        <p class="text-xs text-gray-400 mt-1">${p.category || 'General'}</p>
+                    </div>
+                    <div class="flex justify-between items-end mt-2">
+                        <span class="text-xs text-gray-500">#${p.id}</span>
+                        <span class="text-lg font-bold text-indigo-400">₹ ${parseFloat(p.selling_price).toFixed(2)}</span>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        function renderCart() {
+            const container = document.getElementById('cartContainer');
+            
+            if (cart.length === 0) {
+                container.innerHTML = `
+                <div class="h-full flex flex-col items-center justify-center text-gray-500">
+                    <i class="fas fa-basket-shopping text-6xl mb-4 opacity-50"></i>
+                    <p class="font-medium">Cart is empty</p>
+                    <p class="text-xs mt-1 opacity-70">Scan item or select from grid</p>
+                </div>`;
+                updateTotals();
+                return;
+            }
+
+            container.innerHTML = '';
+            cart.forEach((item, index) => {
+                const total = item.price * item.qty;
+                const el = document.createElement('div');
+                el.className = "cart-item bg-gray-900 p-3 mb-2 rounded-lg border border-gray-700 shadow-sm flex justify-between items-center";
+                el.innerHTML = `
+                    <div class="flex-1">
+                        <h4 class="font-bold text-white text-sm truncate w-32">${item.name}</h4>
+                        <div class="text-xs text-gray-400">₹ ${item.price.toFixed(2)} / unit</div>
+                        <div class="text-xs text-gray-500">GST: ${item.gst || 0}%</div>
+                    </div>
+                    <div class="flex items-center space-x-3">
+                        <div class="flex items-center bg-gray-800 rounded-lg">
+                            <button onclick="updateQty(${index}, -1)" class="w-8 h-8 flex items-center justify-center text-gray-300 hover:bg-gray-700 rounded-l-lg font-bold">-</button>
+                            <span class="w-8 text-center text-sm font-bold text-white">${item.qty}</span>
+                            <button onclick="updateQty(${index}, 1)" class="w-8 h-8 flex items-center justify-center text-gray-300 hover:bg-gray-700 rounded-r-lg font-bold">+</button>
+                        </div>
+                        <div class="text-right w-20">
+                            <div class="font-bold text-white mono">₹ ${total.toFixed(2)}</div>
+                        </div>
+                        <button onclick="removeFromCart(${index})" class="text-gray-500 hover:text-red-400 transition-colors">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </div>
+                `;
+                container.appendChild(el);
+            });
+            updateTotals();
+        }
+
+        // --- 3. CART LOGIC FUNCTIONS ---
+        function addToCart(product) {
+            const existing = cart.find(c => c.id === product.id);
+            if (existing) {
+                // Stock Check
+                if (existing.qty + 1 > (product.stock_quantity || 9999)) {
+                    alert("Insufficient Stock!");
+                    return;
+                }
+                existing.qty++;
+            } else {
+                if ((product.stock_quantity || 0) <= 0) {
+                    alert("Product Out of Stock!");
+                    return;
+                }
+                cart.push({
+                    id: product.id,
+                    name: product.name,
+                    price: parseFloat(product.selling_price),
+                    qty: 1,
+                    gst: parseFloat(product.gst_rate || 0),
+                    stock: product.stock_quantity,
+                    hsn: product.hsn_code || ''
+                });
+            }
+            renderCart();
+        }
+
+        function updateQty(index, delta) {
+            const item = cart[index];
+            if (delta > 0 && item.qty + delta > item.stock) {
+                alert("Insufficient Stock!");
+                return;
+            }
+            item.qty += delta;
+            if (item.qty <= 0) cart.splice(index, 1);
+            renderCart();
+        }
+
+        function removeFromCart(index) {
+            cart.splice(index, 1);
+            renderCart();
+        }
+
+        function clearCart() {
+            if(cart.length > 0 && confirm("Are you sure you want to clear the cart?")) {
+                cart = [];
+                renderCart();
+            }
+        }
+
+        function holdSale() {
+            if (cart.length === 0) {
+                alert("Cart is empty");
+                return;
+            }
+            localStorage.setItem('heldSale', JSON.stringify(cart));
+            alert("Sale held successfully!");
+            cart = [];
+            renderCart();
+        }
+
+        function updateTotals() {
+            let subtotal = 0;
+            let tax = 0;
+            let gstBreakdown = {};
+
+            cart.forEach(item => {
+                const lineTotal = item.price * item.qty;
+                subtotal += lineTotal;
+                const lineTax = lineTotal * (item.gst / 100);
+                tax += lineTax;
+                
+                // Group by GST rate
+                const rateKey = item.gst + '%';
+                if (!gstBreakdown[rateKey]) {
+                    gstBreakdown[rateKey] = {
+                        taxable: 0,
+                        tax: 0,
+                        cgst: lineTax / 2,
+                        sgst: lineTax / 2
+                    };
+                }
+                gstBreakdown[rateKey].taxable += lineTotal;
+                gstBreakdown[rateKey].tax += lineTax;
+                gstBreakdown[rateKey].cgst += lineTax / 2;
+                gstBreakdown[rateKey].sgst += lineTax / 2;
+            });
+
+            const total = subtotal + tax;
+
+            document.getElementById('summSubtotal').textContent = `₹ ${subtotal.toFixed(2)}`;
+            document.getElementById('summTax').textContent = `₹ ${tax.toFixed(2)}`;
+            document.getElementById('summTotal').textContent = `₹ ${total.toFixed(2)}`;
+            
+            // Update Modal too
+            document.getElementById('modalTotal').textContent = `₹ ${total.toFixed(2)}`;
+            
+            // Store GST breakdown for receipt
+            window.gstBreakdown = gstBreakdown;
+            window.cartSubtotal = subtotal;
+            window.cartTax = tax;
+            window.cartTotal = total;
+        }
+
+        // --- 4. CHECKOUT & PAYMENT ---
+        function openCheckoutModal() {
+            if (cart.length === 0) {
+                alert("Cart is empty");
+                return;
+            }
+            document.getElementById('checkoutModal').classList.remove('hidden');
+            document.getElementById('checkoutModal').classList.add('flex');
+            setPaymentMethod('cash'); // Default
+            
+            // Auto focus cash input
+            setTimeout(() => document.getElementById('cashReceived').focus(), 100);
+        }
+
+        function closeCheckoutModal() {
+            document.getElementById('checkoutModal').classList.add('hidden');
+            document.getElementById('checkoutModal').classList.remove('flex');
+            document.getElementById('searchInput').focus();
+        }
+
+        function setPaymentMethod(method) {
+            currentPaymentMethod = method;
+            
+            // UI Update
+            document.querySelectorAll('.payment-btn').forEach(btn => {
+                btn.classList.remove('border-indigo-500', 'bg-indigo-900/30', 'text-white');
+                btn.classList.add('border-gray-700', 'text-gray-400');
+            });
+            const activeBtn = document.getElementById(`pm-${method}`);
+            activeBtn.classList.remove('border-gray-700', 'text-gray-400');
+            activeBtn.classList.add('border-indigo-500', 'bg-indigo-900/30', 'text-white');
+
+            // Toggle Cash Input
+            const cashSection = document.getElementById('cashInputSection');
+            if (method === 'cash') {
+                cashSection.classList.remove('hidden');
+                setTimeout(() => document.getElementById('cashReceived').focus(), 50);
+            } else {
+                cashSection.classList.add('hidden');
+            }
+        }
+
+        function calculateChange() {
+            const received = parseFloat(document.getElementById('cashReceived').value) || 0;
+            const totalStr = document.getElementById('modalTotal').textContent.replace('₹ ', '');
+            const total = parseFloat(totalStr);
+            const change = received - total;
+            
+            const changeEl = document.getElementById('changeAmount');
+            if (change >= 0) {
+                changeEl.textContent = `₹ ${change.toFixed(2)}`;
+                changeEl.classList.remove('text-red-500');
+                changeEl.classList.add('text-green-400');
+                document.getElementById('confirmPayBtn').disabled = false;
+                document.getElementById('confirmPayBtn').classList.remove('opacity-50', 'cursor-not-allowed');
+            } else {
+                changeEl.textContent = `Need ₹ ${Math.abs(change).toFixed(2)}`;
+                changeEl.classList.add('text-red-400');
+                changeEl.classList.remove('text-green-400');
+                document.getElementById('confirmPayBtn').disabled = true;
+                document.getElementById('confirmPayBtn').classList.add('opacity-50', 'cursor-not-allowed');
+            }
+        }
+
+        async function processPayment() {
+            const totalStr = document.getElementById('modalTotal').textContent.replace('₹ ', '');
+            const total = parseFloat(totalStr);
+            const cashVal = parseFloat(document.getElementById('cashReceived').value) || 0;
+
+            // Validation
+            if (cart.length === 0) {
+                alert("Cart is empty");
+                return;
+            }
+            if (currentPaymentMethod === 'cash' && cashVal < total) {
+                alert("Insufficient Cash Received");
+                return;
+            }
+
+            const btn = document.getElementById('confirmPayBtn');
+            btn.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Processing...';
+            btn.disabled = true;
+
+            const payload = {
+                items: cart.map(item => ({
+                    product_id: item.id,
+                    quantity: item.qty,
+                    discount_percent: 0
+                })),
+                payment_method: currentPaymentMethod,
+                cash_received: cashVal,
+                discount: 0
+            };
+
+            try {
+                const response = await fetch('/api/invoices/create', {
+                    method: 'POST',
+                    headers: { 
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${localStorage.getItem('token')}`
+                    },
+                    body: JSON.stringify(payload)
+                });
+
+                const result = await response.json();
+
+                if (result.success || result.status === 'success') {
+                    currentInvoice = result.data;
+                    closeCheckoutModal();
+                    
+                    // Show receipt preview
+                    showReceiptPreview(result.data, cashVal);
+                    
+                    // Clear cart and reload products
+                    cart = [];
+                    renderCart();
+                    await loadProducts();
+                    
+                } else {
+                    alert('Error: ' + (result.error || result.message));
+                }
+            } catch (err) {
+                console.error(err);
+                alert("Transaction Failed");
+            } finally {
+                btn.innerHTML = '<i class="fas fa-check-circle mr-2"></i> Confirm Payment';
+                btn.disabled = false;
+            }
+        }
+
+        function showReceiptPreview(invoiceData, cashReceived) {
+            const now = new Date();
+            document.getElementById('receiptInvoiceNumber').textContent = invoiceData.invoice_number || 'INV-' + now.getTime();
+            document.getElementById('receiptDate').textContent = now.toLocaleString('en-IN', {
+                day: '2-digit',
+                month: '2-digit',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+                hour12: false
+            }).replace(',', '');
+            
+            // Render items
+            const itemsContainer = document.getElementById('receiptItems');
+            itemsContainer.innerHTML = '';
+            cart.forEach(item => {
+                const total = item.price * item.qty;
+                const div = document.createElement('div');
+                div.className = 'grid grid-cols-12 text-xs';
+                div.innerHTML = `
+                    <div class="col-span-5 truncate">${item.name}</div>
+                    <div class="col-span-2 text-center">${item.qty}</div>
+                    <div class="col-span-2 text-right mono">₹ ${item.price.toFixed(2)}</div>
+                    <div class="col-span-3 text-right mono">₹ ${total.toFixed(2)}</div>
+                `;
+                itemsContainer.appendChild(div);
+            });
+            
+            // Update totals
+            document.getElementById('receiptTaxableValue').textContent = `₹ ${window.cartSubtotal.toFixed(2)}`;
+            document.getElementById('receiptGrandTotal').textContent = `₹ ${window.cartTotal.toFixed(2)}`;
+            document.getElementById('receiptTotalGst').textContent = `₹ ${window.cartTax.toFixed(2)}`;
+            document.getElementById('receiptPaymentMode').textContent = currentPaymentMethod.toUpperCase();
+            document.getElementById('receiptCashReceived').textContent = `₹ ${cashReceived.toFixed(2)}`;
+            document.getElementById('receiptChangeDue').textContent = `₹ ${(cashReceived - window.cartTotal).toFixed(2)}`;
+            
+            // Render GST breakdown
+            const gstContainer = document.getElementById('receiptGstBreakdown');
+            gstContainer.innerHTML = '';
+            
+            if (window.gstBreakdown) {
+                Object.entries(window.gstBreakdown).forEach(([rate, data]) => {
+                    const gstRate = parseFloat(rate.replace('%', ''));
+                    const cgstRate = gstRate / 2;
+                    const sgstRate = gstRate / 2;
+                    
+                    const div = document.createElement('div');
+                    div.className = 'grid grid-cols-12 text-xs';
+                    div.innerHTML = `
+                        <div class="col-span-6">CGST @${cgstRate.toFixed(1)}% (${gstRate}%)</div>
+                        <div class="col-span-6 text-right mono">${data.cgst.toFixed(2)}</div>
+                        <div class="col-span-6">SGST @${sgstRate.toFixed(1)}% (${gstRate}%)</div>
+                        <div class="col-span-6 text-right mono">${data.sgst.toFixed(2)}</div>
+                    `;
+                    gstContainer.appendChild(div);
+                });
+            }
+            
+            // Show modal
+            document.getElementById('receiptModal').classList.remove('hidden');
+            document.getElementById('receiptModal').classList.add('flex');
+        }
+
+        function closeReceiptModal() {
+            document.getElementById('receiptModal').classList.add('hidden');
+            document.getElementById('receiptModal').classList.remove('flex');
+            document.getElementById('searchInput').focus();
+        }
+
+        function printReceipt() {
+            window.print();
+        }
+
+        // --- 5. SEARCH & BARCODE HANDLING ---
+        document.getElementById('searchInput').addEventListener('input', (e) => {
+            const term = e.target.value.toLowerCase();
+            const filtered = allProducts.filter(p => 
+                p.name.toLowerCase().includes(term) || 
+                (p.barcode && p.barcode.includes(term)) ||
+                (p.category && p.category.toLowerCase().includes(term))
+            );
+            renderProducts(filtered);
+        });
+
+        function toggleScannerMode() {
+            const btn = document.getElementById('scannerBtn');
+            btn.classList.toggle('border-indigo-500');
+            btn.classList.toggle('text-white');
+            btn.classList.toggle('bg-indigo-600');
+            document.getElementById('searchInput').focus();
+        }
+
+        // Global Key Listener for Barcodes & Shortcuts
+        let barcodeBuffer = '';
+        let barcodeTimeout;
+
+        document.addEventListener('keydown', (e) => {
+            // Shortcuts
+            if (e.key === 'F2') { e.preventDefault(); openCheckoutModal(); return; }
+            if (e.key === 'F4') { e.preventDefault(); document.getElementById('searchInput').focus(); return; }
+            if (e.key === 'Escape') { closeCheckoutModal(); closeReceiptModal(); return; }
+            if (e.key === 'F1' && cart.length > 0) { holdSale(); return; }
+
+            // Barcode Buffer Logic
+            if (document.activeElement.id !== 'searchInput' && document.activeElement.id !== 'cashReceived') {
+                if (e.key.length === 1) {
+                    barcodeBuffer += e.key;
+                    clearTimeout(barcodeTimeout);
+                    barcodeTimeout = setTimeout(() => { barcodeBuffer = ''; }, 100); 
+                } else if (e.key === 'Enter') {
+                    if (barcodeBuffer.length > 3) {
+                        handleBarcodeScan(barcodeBuffer);
+                    }
+                    barcodeBuffer = '';
+                }
+            }
+        });
+
+        function handleBarcodeScan(code) {
+            const product = allProducts.find(p => p.barcode === code);
+            if (product) {
+                addToCart(product);
+                const btn = document.getElementById('scannerBtn');
+                btn.classList.add('scanner-active');
+                setTimeout(() => btn.classList.remove('scanner-active'), 500);
+            } else {
+                console.log("Barcode not found:", code);
+            }
+        }
+
+        // --- 6. UTILS ---
+        function logout() {
+            if(cart.length > 0 && !confirm("Cart not empty. Logout anyway?")) return;
+            localStorage.removeItem('token');
+            localStorage.removeItem('user');
+            localStorage.removeItem('heldSale');
+            window.location.href = '/';
+        }
+    </script>
+</body>
+</html>

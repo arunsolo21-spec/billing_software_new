@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RetailPro - Checkout</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        body { font-family: 'Segoe UI', system-ui, sans-serif; }
+        
+        /* Payment Method Tabs */
+        .pay-tab { transition: all 0.2s; border: 2px solid #e2e8f0; }
+        .pay-tab:hover { border-color: #a5b4fc; background-color: #eef2ff; }
+        .pay-tab.active { border-color: #4f46e5; background-color: #e0e7ff; color: #3730a3; }
+        
+        /* Big Inputs */
+        .big-input { font-size: 1.5rem; font-weight: 700; text-align: right; }
+        
+        /* Success Animation */
+        .check-icon { animation: popIn 0.5s cubic-bezier(0.68, -0.55, 0.265, 1.55); }
+        @keyframes popIn { 0% { transform: scale(0); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+    </style>
+</head>
+<body class="bg-gray-100 h-screen flex flex-col overflow-hidden">
+
+    <header class="bg-white shadow-sm z-10 px-6 py-4 flex justify-between items-center">
+        <div class="flex items-center">
+            <button onclick="goBack()" class="mr-4 text-gray-500 hover:text-indigo-600 transition-colors p-2 rounded-full hover:bg-gray-100">
+                <i class="fas fa-arrow-left text-xl"></i>
+            </button>
+            <h1 class="text-2xl font-bold text-gray-800">Checkout & Payment</h1>
+        </div>
+        <div class="flex items-center text-sm font-medium text-gray-500">
+            <i class="fas fa-user-circle text-xl mr-2 text-indigo-500"></i>
+            <span id="cashierName">Cashier</span>
+        </div>
+    </header>
+
+    <div class="flex-1 overflow-hidden flex flex-col md:flex-row max-w-7xl mx-auto w-full p-6 gap-6">
+        
+        <div class="flex-1 bg-white rounded-2xl shadow-sm border border-gray-200 flex flex-col overflow-hidden">
+            
+            <div class="p-8 flex-1 overflow-y-auto">
+                
+                <div class="mb-8">
+                    <h3 class="text-gray-800 font-bold mb-4 flex items-center">
+                        <span class="w-8 h-8 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center mr-2 text-sm">1</span>
+                        Customer Details <span class="text-gray-400 text-sm font-normal ml-2">(Optional)</span>
+                    </h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="relative">
+                            <i class="fas fa-phone absolute left-3 top-3 text-gray-400"></i>
+                            <input type="text" id="custPhone" class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none" placeholder="Phone Number">
+                        </div>
+                        <div class="relative">
+                            <i class="fas fa-user absolute left-3 top-3 text-gray-400"></i>
+                            <input type="text" id="custName" class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none" placeholder="Customer Name">
+                        </div>
+                    </div>
+                </div>
+
+                <hr class="border-gray-100 mb-8">
+
+                <div class="mb-8">
+                    <h3 class="text-gray-800 font-bold mb-4 flex items-center">
+                        <span class="w-8 h-8 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center mr-2 text-sm">2</span>
+                        Payment Method
+                    </h3>
+                    <div class="grid grid-cols-3 gap-4 mb-6">
+                        <button onclick="setMethod('cash')" id="btn-cash" class="pay-tab active py-4 rounded-xl flex flex-col items-center justify-center">
+                            <i class="fas fa-money-bill-wave text-2xl mb-2"></i>
+                            <span class="font-bold">Cash</span>
+                        </button>
+                        <button onclick="setMethod('upi')" id="btn-upi" class="pay-tab py-4 rounded-xl flex flex-col items-center justify-center">
+                            <i class="fas fa-qrcode text-2xl mb-2"></i>
+                            <span class="font-bold">UPI / QR</span>
+                        </button>
+                        <button onclick="setMethod('card')" id="btn-card" class="pay-tab py-4 rounded-xl flex flex-col items-center justify-center">
+                            <i class="fas fa-credit-card text-2xl mb-2"></i>
+                            <span class="font-bold">Card</span>
+                        </button>
+                    </div>
+
+                    <div id="cash-panel" class="bg-gray-50 p-6 rounded-xl border border-gray-200">
+                        <div class="flex justify-between items-center mb-2">
+                            <label class="font-bold text-gray-700">Cash Received</label>
+                            <span class="text-xs text-gray-500">Enter amount given by customer</span>
+                        </div>
+                        <div class="relative">
+                            <span class="absolute left-4 top-4 text-gray-400 text-2xl">₹</span>
+                            <input type="number" id="cashReceived" class="w-full pl-10 pr-4 py-3 big-input border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none" placeholder="0.00" oninput="calculateChange()">
+                        </div>
+                        
+                        <div class="flex space-x-2 mt-3">
+                            <button onclick="addCash(100)" class="bg-white border border-gray-200 px-3 py-1 rounded shadow-sm hover:bg-gray-50 text-sm font-medium">+100</button>
+                            <button onclick="addCash(200)" class="bg-white border border-gray-200 px-3 py-1 rounded shadow-sm hover:bg-gray-50 text-sm font-medium">+200</button>
+                            <button onclick="addCash(500)" class="bg-white border border-gray-200 px-3 py-1 rounded shadow-sm hover:bg-gray-50 text-sm font-medium">+500</button>
+                            <button onclick="matchExact()" class="bg-indigo-50 border border-indigo-100 text-indigo-700 px-3 py-1 rounded shadow-sm hover:bg-indigo-100 text-sm font-bold ml-auto">Exact</button>
+                        </div>
+                    </div>
+
+                    <div id="digital-panel" class="hidden bg-gray-50 p-6 rounded-xl border border-gray-200">
+                        <div class="flex flex-col items-center justify-center py-4 text-gray-500">
+                            <i class="fas fa-check-circle text-4xl mb-3 text-green-500"></i>
+                            <p class="text-sm font-medium">Verify payment on terminal/device</p>
+                            <input type="text" id="refNumber" class="mt-4 w-full px-4 py-2 border border-gray-300 rounded-lg text-center" placeholder="Reference / Transaction ID (Optional)">
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="flex items-center space-x-3">
+                        <input type="checkbox" id="printReceipt" class="w-5 h-5 text-indigo-600 rounded focus:ring-indigo-500" checked>
+                        <label for="printReceipt" class="text-gray-700 font-medium select-none">Print Receipt Automatically</label>
+                    </div>
+                </div>
+
+            </div>
+            
+            <div class="p-6 bg-gray-50 border-t border-gray-200 flex justify-between items-center">
+                <button onclick="goBack()" class="text-gray-500 font-bold hover:text-gray-800 px-4">Cancel</button>
+                <button onclick="processPayment()" id="payBtn" class="bg-green-600 text-white px-8 py-4 rounded-xl font-bold text-lg shadow-lg hover:bg-green-700 transform transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed">
+                    Complete Sale
+                </button>
+            </div>
+        </div>
+
+        <div class="w-full md:w-96 flex flex-col space-y-4">
+            
+            <div class="bg-indigo-900 text-white p-8 rounded-2xl shadow-xl text-center">
+                <p class="text-indigo-200 text-sm font-bold uppercase tracking-wider mb-2">Total Payable</p>
+                <h2 class="text-5xl font-bold" id="displayTotal">₹ 0.00</h2>
+            </div>
+
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-200 text-center" id="changeCard">
+                <p class="text-gray-500 text-xs font-bold uppercase tracking-wider mb-1">Change to Return</p>
+                <h3 class="text-3xl font-bold text-gray-300" id="displayChange">₹ 0.00</h3>
+            </div>
+
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-200 flex-1 overflow-hidden flex flex-col">
+                <h4 class="font-bold text-gray-800 mb-4 border-b pb-2">Order Summary</h4>
+                <div class="flex-1 overflow-y-auto space-y-3 pr-2 custom-scrollbar" id="miniCartList">
+                    </div>
+                
+                <div class="mt-4 pt-4 border-t border-gray-100 space-y-2 text-sm">
+                    <div class="flex justify-between text-gray-500">
+                        <span>Subtotal</span>
+                        <span id="summSub">₹ 0.00</span>
+                    </div>
+                    <div class="flex justify-between text-gray-500">
+                        <span>Tax</span>
+                        <span id="summTax">₹ 0.00</span>
+                    </div>
+                    <div class="flex justify-between text-green-600 font-bold">
+                        <span>Discount</span>
+                        <span id="summDisc">- ₹ 0.00</span>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <div id="successModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm hidden items-center justify-center z-50">
+        <div class="bg-white rounded-3xl p-8 max-w-sm w-full text-center shadow-2xl transform scale-100">
+            <div class="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6 check-icon">
+                <i class="fas fa-check text-4xl text-green-600"></i>
+            </div>
+            <h2 class="text-2xl font-bold text-gray-800 mb-2">Payment Successful!</h2>
+            <p class="text-gray-500 mb-6">Invoice <span id="successInvNum" class="font-mono font-bold text-gray-800">#INV-0000</span> created.</p>
+            
+            <div class="space-y-3">
+                <button onclick="window.location.href='pos.html'" class="w-full py-3 bg-indigo-600 text-white rounded-xl font-bold hover:bg-indigo-700">
+                    New Sale
+                </button>
+                <button onclick="retryPrint()" class="w-full py-3 bg-gray-100 text-gray-700 rounded-xl font-bold hover:bg-gray-200">
+                    <i class="fas fa-print mr-2"></i> Print Receipt Again
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. STATE ---
+        let cart = JSON.parse(localStorage.getItem('cart') || '[]');
+        const user = JSON.parse(localStorage.getItem('user') || '{}');
+        let currentMethod = 'cash';
+        let orderTotal = 0;
+        let lastInvoiceId = null;
+
+        // --- 2. INIT ---
+        window.onload = function() {
+            if (!user.token) window.location.href = '/';
+            document.getElementById('cashierName').textContent = user.full_name || 'Cashier';
+            
+            if (cart.length === 0) {
+                alert("Cart is empty");
+                window.location.href = 'pos.html';
+                return;
+            }
+
+            calculateTotals();
+            renderMiniCart();
+            document.getElementById('cashReceived').focus();
+        };
+
+        // --- 3. CALCULATIONS ---
+        function calculateTotals() {
+            let subtotal = 0;
+            let tax = 0;
+            let discount = 0;
+
+            cart.forEach(item => {
+                const base = item.price * item.qty;
+                const disc = base * ((item.discount_percent || 0) / 100);
+                const taxable = base - disc;
+                const tx = taxable * ((item.gst || 0) / 100);
+                
+                subtotal += base;
+                discount += disc;
+                tax += tx;
+            });
+
+            orderTotal = subtotal + tax - discount;
+
+            // Update UI
+            document.getElementById('displayTotal').textContent = `₹ ${orderTotal.toFixed(2)}`;
+            document.getElementById('summSub').textContent = `₹ ${subtotal.toFixed(2)}`;
+            document.getElementById('summTax').textContent = `₹ ${tax.toFixed(2)}`;
+            document.getElementById('summDisc').textContent = `- ₹ ${discount.toFixed(2)}`;
+            
+            calculateChange(); // Re-run change logic
+        }
+
+        function calculateChange() {
+            if (currentMethod !== 'cash') {
+                document.getElementById('displayChange').textContent = "N/A";
+                document.getElementById('displayChange').className = "text-3xl font-bold text-gray-300";
+                togglePayButton(true);
+                return;
+            }
+
+            const received = parseFloat(document.getElementById('cashReceived').value) || 0;
+            const change = received - orderTotal;
+
+            const changeEl = document.getElementById('displayChange');
+            const payBtn = document.getElementById('payBtn');
+
+            if (change >= 0) {
+                changeEl.textContent = `₹ ${change.toFixed(2)}`;
+                changeEl.className = "text-3xl font-bold text-green-600";
+                togglePayButton(true);
+            } else {
+                changeEl.textContent = `₹ 0.00`;
+                changeEl.className = "text-3xl font-bold text-gray-300";
+                togglePayButton(false); // Disable pay button if insufficient cash
+            }
+        }
+
+        function togglePayButton(enable) {
+            const btn = document.getElementById('payBtn');
+            if (enable) {
+                btn.disabled = false;
+                btn.classList.remove('opacity-50', 'cursor-not-allowed');
+            } else {
+                btn.disabled = true;
+                btn.classList.add('opacity-50', 'cursor-not-allowed');
+            }
+        }
+
+        // --- 4. UI INTERACTION ---
+        function setMethod(method) {
+            currentMethod = method;
+            
+            // Tab Styles
+            document.querySelectorAll('.pay-tab').forEach(el => el.classList.remove('active'));
+            document.getElementById(`btn-${method}`).classList.add('active');
+
+            // Panels
+            if (method === 'cash') {
+                document.getElementById('cash-panel').classList.remove('hidden');
+                document.getElementById('digital-panel').classList.add('hidden');
+                document.getElementById('cashReceived').focus();
+                calculateChange();
+            } else {
+                document.getElementById('cash-panel').classList.add('hidden');
+                document.getElementById('digital-panel').classList.remove('hidden');
+                togglePayButton(true); // Digital assumes authorized
+                document.getElementById('displayChange').textContent = "N/A";
+                document.getElementById('displayChange').className = "text-3xl font-bold text-gray-300";
+            }
+        }
+
+        function addCash(amount) {
+            const input = document.getElementById('cashReceived');
+            const current = parseFloat(input.value) || 0;
+            input.value = current + amount;
+            calculateChange();
+        }
+
+        function matchExact() {
+            const input = document.getElementById('cashReceived');
+            input.value = orderTotal.toFixed(2);
+            calculateChange();
+        }
+
+        function renderMiniCart() {
+            const list = document.getElementById('miniCartList');
+            list.innerHTML = '';
+            cart.forEach(item => {
+                const div = document.createElement('div');
+                div.className = "flex justify-between text-sm";
+                div.innerHTML = `
+                    <div class="text-gray-700 w-2/3 truncate">
+                        <span class="font-bold text-xs bg-gray-200 px-1 rounded mr-1">${item.qty}x</span> 
+                        ${item.name}
+                    </div>
+                    <div class="text-gray-900 font-bold">₹ ${(item.price * item.qty).toFixed(2)}</div>
+                `;
+                list.appendChild(div);
+            });
+        }
+
+        // --- 5. SUBMISSION ---
+        async function processPayment() {
+            const btn = document.getElementById('payBtn');
+            const originalText = btn.innerHTML;
+            
+            btn.innerHTML = '<i class="fas fa-circle-notch fa-spin mr-2"></i> Processing';
+            btn.disabled = true;
+
+            try {
+                // Prepare Payload
+                const payload = {
+                    items: cart.map(i => ({
+                        product_id: i.id,
+                        quantity: i.qty,
+                        discount_percent: i.discount_percent || 0
+                    })),
+                    payment_method: currentMethod,
+                    customer: {
+                        name: document.getElementById('custName').value,
+                        phone: document.getElementById('custPhone').value
+                    },
+                    print_receipt: document.getElementById('printReceipt').checked,
+                    // Send received cash amount only if cash
+                    cash_received: currentMethod === 'cash' ? parseFloat(document.getElementById('cashReceived').value) : orderTotal,
+                    notes: document.getElementById('refNumber').value
+                };
+
+                // Send to API
+                const response = await fetch('/api/invoices/create', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${user.token}`
+                    },
+                    body: JSON.stringify(payload)
+                });
+
+                const result = await response.json();
+
+                if (result.status === 'success') {
+                    // SUCCESS
+                    lastInvoiceId = result.data.invoice_id;
+                    localStorage.removeItem('cart'); // Clear cart
+                    
+                    document.getElementById('successInvNum').textContent = `#${result.data.invoice_number}`;
+                    document.getElementById('successModal').classList.remove('hidden');
+                    document.getElementById('successModal').classList.add('flex');
+                    
+                } else {
+                    throw new Error(result.message || "Transaction failed");
+                }
+
+            } catch (error) {
+                alert("Error: " + error.message);
+                btn.disabled = false;
+                btn.innerHTML = originalText;
+            }
+        }
+
+        function retryPrint() {
+            if (!lastInvoiceId) return;
+            alert(`Sending print command for ID: ${lastInvoiceId}...`);
+            // In real integration: fetch(`/api/invoices/${lastInvoiceId}/print`)
+        }
+
+        function goBack() {
+            window.location.href = 'pos.html';
+        }
+    </script>
+</body>
+</html>

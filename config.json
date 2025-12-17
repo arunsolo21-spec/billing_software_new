@@ -1,0 +1,32 @@
+{
+    "server": {
+        "host": "0.0.0.0",
+        "port": 5000,
+        "debug": true,
+        "secret_key": "RETAILPRO_SUPER_SECRET_KEY_2025"
+    },
+    "database": {
+        "path": "retail.db",
+        "backup_dir": "data/backups"
+    },
+    "hardware": {
+        "printer": {
+            "type": "virtual",
+            "port": "",
+            "paper_width": 80,
+            "auto_print": false
+        },
+        "scanner": {
+            "mode": "keyboard_shim",
+            "prefix": "",
+            "suffix": "ENTER"
+        }
+    },
+    "shop": {
+        "name": "RetailPro Supermart",
+        "address": "123, Market Street, Tech City - 560001",
+        "phone": "+91 98765 43210",
+        "gstin": "29ABCDE1234F1Z5",
+        "currency_symbol": "₹"
+    }
+}

@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RetailPro - Inventory Management</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="/js/auth.js"></script>
+    <script src="/js/admin-router.js"></script>
+    <script src="/js/admin-inventory.js"></script>
+    
+    <style>
+        body { font-family: 'Segoe UI', system-ui, sans-serif; }
+        .nav-item.active { background-color: #4338ca; border-right: 4px solid #818cf8; }
+        
+        /* Modal Animation */
+        .modal { transition: opacity 0.25s ease; }
+        body.modal-active { overflow-x: hidden; overflow-y: hidden !important; }
+        
+        /* Table Row Hover */
+        tbody tr { transition: background-color 0.15s; }
+        
+        /* Stock edit input */
+        .stock-input { 
+            width: 70px; 
+            text-align: center;
+            padding: 2px 4px;
+            border: 1px solid #d1d5db;
+            border-radius: 4px;
+            font-weight: bold;
+        }
+        .stock-input:focus { 
+            outline: none;
+            border-color: #4f46e5;
+            box-shadow: 0 0 0 1px rgba(79, 70, 229, 0.2);
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex h-screen overflow-hidden">
+
+    <aside class="w-64 bg-gray-900 text-white flex-shrink-0 hidden md:flex flex-col">
+        <div class="p-6 border-b border-gray-800 flex items-center">
+            <div class="w-8 h-8 rounded bg-indigo-500 flex items-center justify-center mr-3">
+                <i class="fas fa-store"></i>
+            </div>
+            <div>
+                <h1 class="text-xl font-bold tracking-wide">RetailPro</h1>
+                <p class="text-xs text-gray-400">Admin Control Center</p>
+            </div>
+        </div>
+
+        <nav class="flex-1 mt-6 overflow-y-auto">
+            <a href="dashboard.html" class="nav-item flex items-center px-6 py-3 text-gray-400 hover:bg-gray-800 hover:text-white transition-colors">
+                <i class="fas fa-tachometer-alt w-6"></i>
+                <span>Dashboard</span>
+            </a>
+            <a href="inventory.html" class="nav-item active flex items-center px-6 py-3 text-white bg-gray-800 transition-colors">
+                <i class="fas fa-boxes w-6"></i>
+                <span class="font-medium">Inventory</span>
+            </a>
+            <a href="reports.html" class="nav-item flex items-center px-6 py-3 text-gray-400 hover:bg-gray-800 hover:text-white transition-colors">
+                <i class="fas fa-chart-line w-6"></i>
+                <span>Reports</span>
+            </a>
+            <a href="settings.html" class="nav-item flex items-center px-6 py-3 text-gray-400 hover:bg-gray-800 hover:text-white transition-colors">
+                <i class="fas fa-cog w-6"></i>
+                <span>Settings</span>
+            </a>
+        </nav>
+
+        <div class="p-4 border-t border-gray-800">
+            <button onclick="logout()" class="flex items-center w-full px-4 py-2 text-sm font-medium text-red-400 bg-gray-800 rounded-lg hover:bg-red-500 hover:text-white transition-colors">
+                <i class="fas fa-sign-out-alt w-5"></i>
+                Logout
+            </button>
+        </div>
+    </aside>
+
+    <main class="flex-1 flex flex-col h-screen overflow-hidden relative">
+        
+        <header class="bg-white shadow-sm z-10 px-8 py-4 flex justify-between items-center">
+            <h2 class="text-2xl font-bold text-gray-800">Inventory</h2>
+            <div class="flex items-center space-x-4">
+                <button onclick="openStockAdjustmentModal()" class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 font-bold">
+                    <i class="fas fa-edit mr-2"></i> Adjust Stock
+                </button>
+                <div class="text-right">
+                    <p class="text-sm font-bold text-gray-700" id="userName">Admin</p>
+                    <p class="text-xs text-gray-500">Inventory Manager</p>
+                </div>
+            </div>
+        </header>
+
+        <div class="flex-1 overflow-auto bg-gray-50 p-8">
+            
+            <div class="flex flex-col md:flex-row justify-between items-center mb-6 space-y-4 md:space-y-0">
+                <div class="relative w-full md:w-96">
+                    <i class="fas fa-search absolute left-4 top-3.5 text-gray-400"></i>
+                    <input type="text" id="productSearch" 
+                        class="w-full pl-11 pr-4 py-3 bg-white border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 shadow-sm"
+                        placeholder="Search by name, barcode or category...">
+                </div>
+                
+                <div class="flex space-x-3">
+                    <button onclick="refreshTable()" class="px-4 py-2 bg-white border border-gray-300 text-gray-600 rounded-lg hover:bg-gray-50 font-medium">
+                        <i class="fas fa-sync-alt mr-2"></i> Refresh
+                    </button>
+                    <button onclick="toggleModal('addProductModal')" class="px-6 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 font-bold shadow-lg shadow-indigo-200 flex items-center">
+                        <i class="fas fa-plus mr-2"></i> Add Product
+                    </button>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-gray-50 text-gray-600 text-xs uppercase tracking-wider font-semibold border-b border-gray-200">
+                                <th class="px-6 py-4">Product Name</th>
+                                <th class="px-6 py-4">Barcode</th>
+                                <th class="px-6 py-4">Category</th>
+                                <th class="px-6 py-4 text-right">Cost Price</th>
+                                <th class="px-6 py-4 text-right">Sell Price</th>
+                                <th class="px-6 py-4 text-center">GST %</th>
+                                <th class="px-6 py-4 text-center">Stock</th>
+                                <th class="px-6 py-4 text-center">Status</th>
+                                <th class="px-6 py-4 text-center">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="inventoryTableBody" class="divide-y divide-gray-100 text-sm">
+                            <tr>
+                                <td colspan="9" class="px-6 py-12 text-center text-gray-400">
+                                    <i class="fas fa-circle-notch fa-spin text-2xl mb-2"></i>
+                                    <p>Loading inventory...</p>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                
+                <div class="px-6 py-4 border-t border-gray-200 flex justify-between items-center bg-gray-50">
+                    <span class="text-xs text-gray-500" id="tableCount">Showing 0 products</span>
+                    <div class="flex space-x-1">
+                        <button class="px-3 py-1 border rounded bg-white text-gray-600 disabled:opacity-50" disabled>Prev</button>
+                        <button class="px-3 py-1 border rounded bg-indigo-50 text-indigo-600 font-bold">1</button>
+                        <button class="px-3 py-1 border rounded bg-white text-gray-600 disabled:opacity-50" disabled>Next</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Add Product Modal -->
+    <div id="addProductModal" class="modal opacity-0 pointer-events-none fixed w-full h-full top-0 left-0 flex items-center justify-center z-50">
+        <div class="modal-overlay absolute w-full h-full bg-black opacity-50"></div>
+        
+        <div class="modal-container bg-white w-11/12 md:max-w-2xl mx-auto rounded-xl shadow-2xl z-50 overflow-y-auto max-h-[90vh]">
+            
+            <div class="modal-content py-4 text-left px-6 border-b">
+                <div class="flex justify-between items-center pb-3">
+                    <p class="text-2xl font-bold text-gray-800">Add New Product</p>
+                    <div class="modal-close cursor-pointer z-50" onclick="toggleModal('addProductModal')">
+                        <i class="fas fa-times text-gray-500 hover:text-red-500"></i>
+                    </div>
+                </div>
+            </div>
+
+            <div class="px-6 py-4">
+                <form id="addProductForm" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    
+                    <div class="md:col-span-2">
+                        <label class="block text-gray-700 text-sm font-bold mb-2">Product Name *</label>
+                        <input type="text" name="name" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-indigo-500" required>
+                    </div>
+
+                    <div>
+                        <label class="block text-gray-700 text-sm font-bold mb-2">Barcode (Auto if empty)</label>
+                        <div class="flex">
+                            <input type="text" name="barcode" id="barcodeInput" class="w-full px-3 py-2 border border-gray-300 rounded-l-lg focus:outline-none focus:border-indigo-500" placeholder="Scan or Type">
+                            <button type="button" onclick="generateRandomBarcode()" class="bg-gray-200 px-3 py-2 rounded-r-lg hover:bg-gray-300 text-gray-600">
+                                <i class="fas fa-magic"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-gray-700 text-sm font-bold mb-2">Category</label>
+                        <select name="category_id" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-indigo-500 bg-white">
+                            <option value="">Select Category...</option>
+                            <option value="1">General</option>
+                            <option value="2">Grocery</option>
+                            <option value="3">Electronics</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-gray-700 text-sm font-bold mb-2">Cost Price (₹) *</label>
+                        <input type="number" step="0.01" name="purchase_price" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-indigo-500" required>
+                    </div>
+
+                    <div>
+                        <label class="block text-gray-700 text-sm font-bold mb-2">Selling Price (₹) *</label>
+                        <input type="number" step="0.01" name="selling_price" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-indigo-500" required>
+                    </div>
+
+                    <div>
+                        <label class="block text-gray-700 text-sm font-bold mb-2">GST Rate (%)</label>
+                        <select name="gst_rate" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-indigo-500 bg-white">
+                            <option value="0">0% (Exempt)</option>
+                            <option value="5">5%</option>
+                            <option value="12">12%</option>
+                            <option value="18">18%</option>
+                            <option value="28">28%</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-gray-700 text-sm font-bold mb-2">Opening Stock</label>
+                        <input type="number" name="stock_quantity" value="0" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-indigo-500">
+                    </div>
+
+                    <div>
+                        <label class="block text-gray-700 text-sm font-bold mb-2">Min Stock Alert</label>
+                        <input type="number" name="min_stock" value="10" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-indigo-500">
+                    </div>
+
+                    <input type="hidden" name="user_id" id="formUserId">
+                </form>
+                
+                <div id="formError" class="mt-4 text-center text-red-500 text-sm hidden"></div>
+            </div>
+
+            <div class="flex justify-end pt-2 pb-6 px-6 bg-gray-50 rounded-b-xl border-t">
+                <button onclick="toggleModal('addProductModal')" class="px-4 py-2 bg-transparent p-3 rounded-lg text-indigo-500 hover:bg-gray-100 hover:text-indigo-400 mr-2 font-bold">Cancel</button>
+                <button onclick="submitProductForm()" id="saveBtn" class="px-6 py-2 bg-indigo-600 rounded-lg text-white font-bold hover:bg-indigo-700 shadow-lg">Save Product</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Stock Adjustment Modal -->
+    <div id="stockAdjustmentModal" class="modal opacity-0 pointer-events-none fixed w-full h-full top-0 left-0 flex items-center justify-center z-50">
+        <div class="modal-overlay absolute w-full h-full bg-black opacity-50"></div>
+        
+        <div class="modal-container bg-white w-11/12 md:max-w-2xl mx-auto rounded-xl shadow-2xl z-50 overflow-y-auto max-h-[90vh]">
+            
+            <div class="modal-content py-4 text-left px-6 border-b">
+                <div class="flex justify-between items-center pb-3">
+                    <p class="text-2xl font-bold text-gray-800">Adjust Stock Quantity</p>
+                    <div class="modal-close cursor-pointer z-50" onclick="toggleModal('stockAdjustmentModal')">
+                        <i class="fas fa-times text-gray-500 hover:text-red-500"></i>
+                    </div>
+                </div>
+            </div>
+
+            <div class="px-6 py-4">
+                <div class="mb-4">
+                    <label class="block text-gray-700 text-sm font-bold mb-2">Select Product</label>
+                    <select id="adjustProductSelect" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-indigo-500 bg-white">
+                        <option value="">Select a product...</option>
+                    </select>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-4">
+                    <div>
+                        <label class="block text-gray-700 text-sm font-bold mb-2">Current Stock</label>
+                        <div class="px-3 py-2 bg-gray-100 rounded-lg text-lg font-bold text-gray-800" id="currentStockDisplay">0</div>
+                    </div>
+                    <div>
+                        <label class="block text-gray-700 text-sm font-bold mb-2">New Stock Quantity *</label>
+                        <input type="number" id="newStockQuantity" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-indigo-500" min="0" step="1" required>
+                    </div>
+                </div>
+
+                <div class="mb-4">
+                    <label class="block text-gray-700 text-sm font-bold mb-2">Adjustment Type</label>
+                    <div class="flex space-x-4">
+                        <label class="flex items-center">
+                            <input type="radio" name="adjustmentType" value="set" checked class="mr-2">
+                            <span>Set Exact Quantity</span>
+                        </label>
+                        <label class="flex items-center">
+                            <input type="radio" name="adjustmentType" value="add" class="mr-2">
+                            <span>Add to Stock</span>
+                        </label>
+                        <label class="flex items-center">
+                            <input type="radio" name="adjustmentType" value="subtract" class="mr-2">
+                            <span>Subtract from Stock</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="mb-4">
+                    <label class="block text-gray-700 text-sm font-bold mb-2">Reason for Adjustment</label>
+                    <textarea id="adjustmentReason" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-indigo-500" rows="3" placeholder="e.g., Damaged items, Stock take correction, etc."></textarea>
+                </div>
+                
+                <div id="adjustmentError" class="mt-4 text-center text-red-500 text-sm hidden"></div>
+            </div>
+
+            <div class="flex justify-end pt-2 pb-6 px-6 bg-gray-50 rounded-b-xl border-t">
+                <button onclick="toggleModal('stockAdjustmentModal')" class="px-4 py-2 bg-transparent p-3 rounded-lg text-gray-600 hover:bg-gray-100 mr-2 font-bold">Cancel</button>
+                <button onclick="submitStockAdjustment()" id="adjustStockBtn" class="px-6 py-2 bg-green-600 rounded-lg text-white font-bold hover:bg-green-700 shadow-lg">Update Stock</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. GLOBAL STATE & AUTH ---
+        let allProducts = [];
+        const token = localStorage.getItem('token');
+        const user = JSON.parse(localStorage.getItem('user') || '{}');
+
+        if (!token || user.role !== 'admin') {
+            window.location.href = '/';
+        }
+        
+        document.getElementById('userName').textContent = user.full_name || 'Admin';
+        document.getElementById('formUserId').value = user.user_id; // For the form
+
+        // --- 2. LOAD DATA ---
+        window.onload = function() {
+            refreshTable();
+        };
+
+        async function refreshTable() {
+            const tableBody = document.getElementById('inventoryTableBody');
+            tableBody.innerHTML = '<tr><td colspan="9" class="px-6 py-12 text-center text-gray-400"><i class="fas fa-circle-notch fa-spin text-2xl mb-2"></i><p>Loading inventory...</p></td></tr>';
+
+            try {
+                // Using the search endpoint with empty query to get all products
+                const response = await fetch('/api/products/search?q=', {
+                    method: 'GET',
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                
+                const result = await response.json();
+                
+                if (result.status === 'success') {
+                    allProducts = result.data;
+                    renderTable(allProducts);
+                } else {
+                    alert('Error loading data: ' + result.message);
+                }
+            } catch (error) {
+                console.error("Network error:", error);
+                tableBody.innerHTML = '<tr><td colspan="9" class="px-6 py-12 text-center text-red-400">Failed to load data. Server might be offline.</td></tr>';
+            }
+        }
+
+        // --- 3. RENDER TABLE ---
+        function renderTable(products) {
+            const tableBody = document.getElementById('inventoryTableBody');
+            const countLabel = document.getElementById('tableCount');
+            
+            tableBody.innerHTML = '';
+            countLabel.textContent = `Showing ${products.length} products`;
+
+            if (products.length === 0) {
+                tableBody.innerHTML = `<tr><td colspan="9" class="px-6 py-8 text-center text-gray-500">No products found. Click "Add Product" to start.</td></tr>`;
+                return;
+            }
+
+            products.forEach(p => {
+                const stock = p.stock_quantity || 0;
+                const minStock = p.min_stock || 10;
+                const isLow = stock <= minStock;
+
+                const row = document.createElement('tr');
+                row.className = "hover:bg-gray-50 border-b border-gray-100";
+                
+                row.innerHTML = `
+                    <td class="px-6 py-4 font-medium text-gray-900">${p.name}</td>
+                    <td class="px-6 py-4 font-mono text-gray-500 text-xs">${p.barcode || '-'}</td>
+                    <td class="px-6 py-4 text-gray-600">${p.category_name || 'General'}</td>
+                    <td class="px-6 py-4 text-right text-gray-500">₹ ${parseFloat(p.purchase_price).toFixed(2)}</td>
+                    <td class="px-6 py-4 text-right font-bold text-gray-800">₹ ${parseFloat(p.selling_price).toFixed(2)}</td>
+                    <td class="px-6 py-4 text-center text-gray-600">${parseFloat(p.gst_rate).toFixed(0)}%</td>
+                    <td class="px-6 py-4 text-center">
+                        <div class="flex items-center justify-center space-x-2">
+                            <span class="font-bold ${isLow ? 'text-red-600' : 'text-green-600'}" id="stock-display-${p.id}">${stock}</span>
+                            <button onclick="quickEditStock(${p.id}, ${stock})" class="text-gray-400 hover:text-blue-600" title="Edit stock">
+                                <i class="fas fa-edit text-xs"></i>
+                            </button>
+                        </div>
+                    </td>
+                    <td class="px-6 py-4 text-center">
+                        ${isLow 
+                            ? `<span class="px-2 py-1 bg-red-100 text-red-800 text-xs font-bold rounded-full">Low Stock</span>`
+                            : `<span class="px-2 py-1 bg-green-100 text-green-800 text-xs font-bold rounded-full">Active</span>`
+                        }
+                    </td>
+                    <td class="px-6 py-4 text-center">
+                        <button onclick="editProduct(${p.id})" class="text-indigo-600 hover:text-indigo-900 mx-1" title="Edit product">
+                            <i class="fas fa-edit"></i>
+                        </button>
+                        <button onclick="adjustStockForProduct(${p.id}, '${p.name}', ${stock})" class="text-green-600 hover:text-green-900 mx-1" title="Adjust stock">
+                            <i class="fas fa-boxes"></i>
+                        </button>
+                        <button onclick="printLabel('${p.barcode}')" class="text-gray-400 hover:text-gray-600 mx-1" title="Print Barcode">
+                            <i class="fas fa-print"></i>
+                        </button>
+                    </td>
+                `;
+                tableBody.appendChild(row);
+            });
+        }
+
+        // --- 4. STOCK EDITING FUNCTIONS ---
+        
+        function quickEditStock(productId, currentStock) {
+            const stockDisplay = document.getElementById(`stock-display-${productId}`);
+            
+            // Create input field
+            const input = document.createElement('input');
+            input.type = 'number';
+            input.value = currentStock;
+            input.min = 0;
+            input.className = 'stock-input';
+            input.onkeypress = function(e) {
+                if (e.key === 'Enter') {
+                    saveQuickStockEdit(productId, input.value);
+                }
+                if (e.key === 'Escape') {
+                    stockDisplay.innerHTML = currentStock;
+                }
+            };
+            input.onblur = function() {
+                saveQuickStockEdit(productId, input.value);
+            };
+            
+            // Replace display with input
+            stockDisplay.innerHTML = '';
+            stockDisplay.appendChild(input);
+            input.focus();
+            input.select();
+        }
+
+        async function saveQuickStockEdit(productId, newStock) {
+            const stock = parseInt(newStock);
+            if (isNaN(stock) || stock < 0) {
+                alert('Please enter a valid stock number');
+                refreshTable();
+                return;
+            }
+
+            if (confirm(`Change stock to ${stock} units?`)) {
+                try {
+                    const response = await fetch(`/api/products/${productId}/stock`, {
+                        method: 'PUT',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': `Bearer ${token}`
+                        },
+                        body: JSON.stringify({
+                            new_stock: stock,
+                            reason: 'Quick edit from inventory',
+                            adjustment_type: 'set',
+                            user_id: user.user_id
+                        })
+                    });
+
+                    const result = await response.json();
+                    
+                    if (result.status === 'success') {
+                        // Update local data and refresh display
+                        const product = allProducts.find(p => p.id === productId);
+                        if (product) {
+                            product.stock_quantity = stock;
+                        }
+                        refreshTable();
+                    } else {
+                        alert('Error updating stock: ' + result.message);
+                        refreshTable();
+                    }
+                } catch (error) {
+                    console.error('Error updating stock:', error);
+                    alert('Failed to update stock. Check console for details.');
+                    refreshTable();
+                }
+            } else {
+                refreshTable();
+            }
+        }
+
+        function adjustStockForProduct(productId, productName, currentStock) {
+            openStockAdjustmentModal();
+            
+            // Set product in modal
+            setTimeout(() => {
+                const select = document.getElementById('adjustProductSelect');
+                select.value = productId;
+                document.getElementById('currentStockDisplay').textContent = currentStock;
+                document.getElementById('newStockQuantity').value = currentStock;
+                document.getElementById('newStockQuantity').focus();
+            }, 100);
+        }
+
+        function openStockAdjustmentModal() {
+            // Populate product dropdown
+            const select = document.getElementById('adjustProductSelect');
+            select.innerHTML = '<option value="">Select a product...</option>';
+            
+            allProducts.forEach(p => {
+                const option = document.createElement('option');
+                option.value = p.id;
+                option.textContent = `${p.name} (${p.barcode || 'No barcode'}) - Current: ${p.stock_quantity || 0}`;
+                select.appendChild(option);
+            });
+            
+            // Reset form
+            document.getElementById('currentStockDisplay').textContent = '0';
+            document.getElementById('newStockQuantity').value = '';
+            document.getElementById('adjustmentReason').value = '';
+            document.querySelector('input[name="adjustmentType"][value="set"]').checked = true;
+            document.getElementById('adjustmentError').classList.add('hidden');
+            
+            // Add event listener for product selection
+            select.onchange = function() {
+                const productId = this.value;
+                const product = allProducts.find(p => p.id == productId);
+                if (product) {
+                    document.getElementById('currentStockDisplay').textContent = product.stock_quantity || 0;
+                    document.getElementById('newStockQuantity').value = product.stock_quantity || 0;
+                }
+            };
+            
+            toggleModal('stockAdjustmentModal');
+        }
+
+        async function submitStockAdjustment() {
+            const productId = document.getElementById('adjustProductSelect').value;
+            const newStock = parseInt(document.getElementById('newStockQuantity').value);
+            const currentStock = parseInt(document.getElementById('currentStockDisplay').textContent);
+            const adjustmentType = document.querySelector('input[name="adjustmentType"]:checked').value;
+            const reason = document.getElementById('adjustmentReason').value;
+            const errorDiv = document.getElementById('adjustmentError');
+            const btn = document.getElementById('adjustStockBtn');
+
+            // Validation
+            if (!productId) {
+                errorDiv.textContent = "Please select a product";
+                errorDiv.classList.remove('hidden');
+                return;
+            }
+
+            if (isNaN(newStock) || newStock < 0) {
+                errorDiv.textContent = "Please enter a valid stock quantity";
+                errorDiv.classList.remove('hidden');
+                return;
+            }
+
+            // Calculate final stock based on adjustment type
+            let finalStock = newStock;
+            if (adjustmentType === 'add') {
+                finalStock = currentStock + newStock;
+            } else if (adjustmentType === 'subtract') {
+                finalStock = currentStock - newStock;
+                if (finalStock < 0) {
+                    errorDiv.textContent = "Cannot have negative stock";
+                    errorDiv.classList.remove('hidden');
+                    return;
+                }
+            }
+
+            if (!confirm(`Change stock from ${currentStock} to ${finalStock} units?`)) {
+                return;
+            }
+
+            // Loading UI
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Updating...';
+            errorDiv.classList.add('hidden');
+
+            try {
+                const response = await fetch(`/api/products/${productId}/stock`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({
+                        new_stock: finalStock,
+                        reason: reason || `Stock adjustment (${adjustmentType})`,
+                        adjustment_type: adjustmentType,
+                        user_id: user.user_id
+                    })
+                });
+
+                const result = await response.json();
+                
+                if (result.status === 'success') {
+                    // Success
+                    toggleModal('stockAdjustmentModal');
+                    refreshTable();
+                    
+                    // Optional: Show success message
+                    alert('Stock updated successfully!');
+                } else {
+                    errorDiv.textContent = result.message || "Failed to update stock";
+                    errorDiv.classList.remove('hidden');
+                }
+            } catch (error) {
+                errorDiv.textContent = "Network error. Please try again.";
+                errorDiv.classList.remove('hidden');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = 'Update Stock';
+            }
+        }
+
+        function editProduct(productId) {
+            const product = allProducts.find(p => p.id === productId);
+            if (!product) {
+                alert('Product not found');
+                return;
+            }
+            
+            // Open modal and populate with product data
+            toggleModal('addProductModal');
+            
+            setTimeout(() => {
+                const form = document.getElementById('addProductForm');
+                form.name.value = product.name;
+                form.barcode.value = product.barcode || '';
+                form.category_id.value = product.category_id || '';
+                form.purchase_price.value = product.purchase_price;
+                form.selling_price.value = product.selling_price;
+                form.gst_rate.value = product.gst_rate;
+                form.stock_quantity.value = product.stock_quantity || 0;
+                form.min_stock.value = product.min_stock || 10;
+                
+                // Change modal title
+                document.querySelector('#addProductModal .modal-content p').textContent = 'Edit Product';
+                
+                // Change button text
+                const saveBtn = document.getElementById('saveBtn');
+                saveBtn.innerHTML = 'Update Product';
+                saveBtn.onclick = function() { updateProduct(productId); };
+            }, 100);
+        }
+
+        async function updateProduct(productId) {
+            const form = document.getElementById('addProductForm');
+            const btn = document.getElementById('saveBtn');
+            
+            // Similar to submitProductForm but with PUT request
+            // You'll need to implement this based on your API
+            alert('Edit product functionality coming soon!');
+        }
+
+        // --- 5. ADD PRODUCT LOGIC ---
+        async function submitProductForm() {
+            const form = document.getElementById('addProductForm');
+            const errorDiv = document.getElementById('formError');
+            const btn = document.getElementById('saveBtn');
+
+            // Client-side Validation
+            if (!form.name.value || !form.purchase_price.value || !form.selling_price.value) {
+                errorDiv.textContent = "Please fill in all required fields marked with *";
+                errorDiv.classList.remove('hidden');
+                return;
+            }
+
+            // Prepare Data
+            const formData = {
+                name: form.name.value,
+                barcode: form.barcode.value,
+                category_id: form.category_id.value || null,
+                purchase_price: form.purchase_price.value,
+                selling_price: form.selling_price.value,
+                gst_rate: form.gst_rate.value,
+                stock_quantity: parseInt(form.stock_quantity.value || 0),
+                min_stock: parseInt(form.min_stock.value || 10)
+            };
+
+            // Loading UI
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Saving...';
+            errorDiv.classList.add('hidden');
+
+            try {
+                const response = await fetch('/api/products', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify(formData)
+                });
+
+                const result = await response.json();
+
+                if (result.status === 'success') {
+                    // Success!
+                    toggleModal('addProductModal');
+                    form.reset();
+                    refreshTable(); // Reload list
+                } else {
+                    errorDiv.textContent = result.message || "Failed to save product.";
+                    errorDiv.classList.remove('hidden');
+                }
+            } catch (error) {
+                errorDiv.textContent = "Network error. Please try again.";
+                errorDiv.classList.remove('hidden');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = 'Save Product';
+            }
+        }
+
+        // --- 6. SEARCH LOGIC ---
+        document.getElementById('productSearch').addEventListener('input', (e) => {
+            const term = e.target.value.toLowerCase();
+            const filtered = allProducts.filter(p => 
+                p.name.toLowerCase().includes(term) || 
+                (p.barcode && p.barcode.includes(term))
+            );
+            renderTable(filtered);
+        });
+
+        // --- 7. UTILS ---
+        function toggleModal(modalID) {
+            const modal = document.getElementById(modalID);
+            modal.classList.toggle('opacity-0');
+            modal.classList.toggle('pointer-events-none');
+            document.body.classList.toggle('modal-active');
+            document.getElementById('formError').classList.add('hidden');
+            document.getElementById('adjustmentError').classList.add('hidden');
+        }
+
+        function generateRandomBarcode() {
+            const timestamp = Date.now().toString().slice(-6);
+            const random = Math.floor(1000 + Math.random() * 9000);
+            document.getElementById('barcodeInput').value = timestamp + random;
+        }
+
+        function printLabel(barcode) {
+            // Placeholder for barcode printing feature
+            if(!barcode) { alert("No barcode to print"); return; }
+            alert(`Sending barcode ${barcode} to label printer...`);
+        }
+
+        function logout() {
+            localStorage.removeItem('token');
+            localStorage.removeItem('user');
+            window.location.href = '/';
+        }
+        
+    </script>
+</body>
+</html>

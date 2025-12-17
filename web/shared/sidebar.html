@@ -1,0 +1,104 @@
+<div class="h-full flex flex-col bg-gray-900 text-white shadow-xl">
+    
+    <div class="p-6 border-b border-gray-800 flex items-center justify-between">
+        <div class="flex items-center">
+            <div class="w-8 h-8 rounded bg-indigo-600 flex items-center justify-center mr-3 shadow-lg shadow-indigo-500/50">
+                <i class="fas fa-store text-white text-sm"></i>
+            </div>
+            <div>
+                <h1 class="text-xl font-bold tracking-wide">RetailPro</h1>
+                <p class="text-xs text-gray-400 font-medium tracking-wider">ADMIN PANEL</p>
+            </div>
+        </div>
+        <button onclick="toggleSidebar()" class="md:hidden text-gray-400 hover:text-white">
+            <i class="fas fa-times"></i>
+        </button>
+    </div>
+
+    <nav class="flex-1 mt-6 overflow-y-auto custom-scrollbar px-3 space-y-1" id="sidebarNav">
+        
+        <a href="/admin/dashboard.html" class="sidebar-link group flex items-center px-4 py-3 text-sm font-medium rounded-lg transition-all duration-200">
+            <i class="fas fa-tachometer-alt w-6 text-center text-lg group-hover:text-indigo-400 transition-colors"></i>
+            <span class="ml-3">Dashboard</span>
+        </a>
+
+        <div class="pt-4 pb-2 px-4 text-xs font-bold text-gray-500 uppercase tracking-wider">Management</div>
+
+        <a href="/admin/inventory.html" class="sidebar-link group flex items-center px-4 py-3 text-sm font-medium rounded-lg transition-all duration-200">
+            <i class="fas fa-boxes w-6 text-center text-lg group-hover:text-indigo-400 transition-colors"></i>
+            <span class="ml-3">Inventory</span>
+        </a>
+
+        <a href="/admin/suppliers.html" class="sidebar-link group flex items-center px-4 py-3 text-sm font-medium rounded-lg transition-all duration-200">
+            <i class="fas fa-truck w-6 text-center text-lg group-hover:text-indigo-400 transition-colors"></i>
+            <span class="ml-3">Suppliers</span>
+        </a>
+
+        <a href="/admin/users.html" class="sidebar-link group flex items-center px-4 py-3 text-sm font-medium rounded-lg transition-all duration-200">
+            <i class="fas fa-users-cog w-6 text-center text-lg group-hover:text-indigo-400 transition-colors"></i>
+            <span class="ml-3">Staff Users</span>
+        </a>
+
+        <div class="pt-4 pb-2 px-4 text-xs font-bold text-gray-500 uppercase tracking-wider">Analytics & Config</div>
+
+        <a href="/admin/reports.html" class="sidebar-link group flex items-center px-4 py-3 text-sm font-medium rounded-lg transition-all duration-200">
+            <i class="fas fa-chart-line w-6 text-center text-lg group-hover:text-indigo-400 transition-colors"></i>
+            <span class="ml-3">Reports</span>
+        </a>
+
+        <a href="/admin/settings.html" class="sidebar-link group flex items-center px-4 py-3 text-sm font-medium rounded-lg transition-all duration-200">
+            <i class="fas fa-cog w-6 text-center text-lg group-hover:text-indigo-400 transition-colors"></i>
+            <span class="ml-3">Settings</span>
+        </a>
+
+    </nav>
+
+    <div class="p-4 border-t border-gray-800">
+        <button onclick="sidebarLogout()" class="w-full flex items-center justify-center px-4 py-2 text-sm font-bold text-red-400 bg-gray-800/50 border border-transparent rounded-lg hover:bg-red-500 hover:text-white hover:border-red-600 hover:shadow-lg hover:shadow-red-500/30 transition-all duration-300">
+            <i class="fas fa-sign-out-alt mr-2"></i>
+            Sign Out
+        </button>
+        <div class="mt-4 text-center">
+            <p class="text-[10px] text-gray-600">v1.0.0 Pro • License Active</p>
+        </div>
+    </div>
+</div>
+
+<script>
+    (function initSidebar() {
+        // 1. Detect Current Page
+        const path = window.location.pathname;
+        const links = document.querySelectorAll('.sidebar-link');
+        
+        links.forEach(link => {
+            const href = link.getAttribute('href');
+            
+            // Check if current path matches the link href
+            if (path.includes(href)) {
+                // Active Style
+                link.classList.add('bg-indigo-600', 'text-white', 'shadow-md');
+                link.querySelector('i').classList.add('text-white');
+            } else {
+                // Inactive Style
+                link.classList.add('text-gray-400', 'hover:bg-gray-800', 'hover:text-white');
+            }
+        });
+
+        // 2. Global Logout Function
+        window.sidebarLogout = function() {
+            if(confirm("Are you sure you want to sign out?")) {
+                localStorage.removeItem('token');
+                localStorage.removeItem('user');
+                window.location.href = '/';
+            }
+        };
+
+        // 3. Mobile Toggle Support (Optional)
+        // Requires a button in parent layout with onclick="toggleSidebar()"
+        window.toggleSidebar = function() {
+            const aside = document.querySelector('aside'); 
+            if(aside) aside.classList.toggle('hidden');
+        };
+
+    })();
+</script>

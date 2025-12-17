@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RetailPro - Cart Details</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        body { font-family: 'Segoe UI', system-ui, sans-serif; }
+        
+        /* Smooth fade for rows */
+        .cart-row { transition: all 0.2s ease-in-out; }
+        .cart-row:hover { background-color: #f8fafc; }
+        
+        /* Custom number input styling */
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+    </style>
+</head>
+<body class="bg-gray-100 h-screen flex flex-col overflow-hidden">
+
+    <header class="bg-white shadow-sm z-10 px-6 py-4 flex justify-between items-center">
+        <div class="flex items-center">
+            <button onclick="goBack()" class="mr-4 text-gray-500 hover:text-indigo-600 transition-colors p-2 rounded-full hover:bg-gray-100">
+                <i class="fas fa-arrow-left text-xl"></i>
+            </button>
+            <div>
+                <h1 class="text-2xl font-bold text-gray-800">Order Details</h1>
+                <p class="text-xs text-gray-500" id="orderId">Draft Order</p>
+            </div>
+        </div>
+        <div class="flex space-x-3">
+            <button onclick="clearCart()" class="text-red-500 hover:text-red-700 font-bold px-4 py-2 rounded-lg hover:bg-red-50 transition-colors">
+                <i class="fas fa-trash-alt mr-2"></i> Clear Order
+            </button>
+        </div>
+    </header>
+
+    <div class="flex-1 overflow-hidden flex flex-col md:flex-row">
+        
+        <div class="flex-1 overflow-y-auto p-6">
+            <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+                <table class="w-full text-left">
+                    <thead>
+                        <tr class="bg-gray-50 text-gray-500 text-xs uppercase tracking-wider font-bold border-b border-gray-200">
+                            <th class="px-6 py-4">Product</th>
+                            <th class="px-6 py-4 text-center">Unit Price</th>
+                            <th class="px-6 py-4 text-center">Quantity</th>
+                            <th class="px-6 py-4 text-center w-32">Discount (%)</th>
+                            <th class="px-6 py-4 text-center">Tax</th>
+                            <th class="px-6 py-4 text-right">Total</th>
+                            <th class="px-6 py-4 text-center"></th>
+                        </tr>
+                    </thead>
+                    <tbody id="cartTableBody" class="divide-y divide-gray-100 text-sm">
+                        <tr>
+                            <td colspan="7" class="px-6 py-12 text-center text-gray-400">
+                                <i class="fas fa-shopping-basket text-4xl mb-3 opacity-30"></i>
+                                <p>Your cart is empty</p>
+                                <button onclick="goBack()" class="mt-4 text-indigo-600 font-bold hover:underline">Start Scanning</button>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="w-full md:w-96 bg-white border-l border-gray-200 flex flex-col shadow-xl z-20">
+            
+            <div class="p-6 flex-1 overflow-y-auto">
+                <h3 class="font-bold text-gray-800 text-lg mb-6">Payment Summary</h3>
+                
+                <div class="space-y-4">
+                    <div class="flex justify-between text-gray-600">
+                        <span>Items Count</span>
+                        <span class="font-bold" id="summCount">0</span>
+                    </div>
+                    <div class="flex justify-between text-gray-600">
+                        <span>Subtotal</span>
+                        <span id="summSubtotal">₹ 0.00</span>
+                    </div>
+                    
+                    <div class="bg-blue-50 p-3 rounded-lg border border-blue-100 space-y-2 text-sm">
+                        <div class="flex justify-between text-blue-800 font-medium">
+                            <span>Total GST</span>
+                            <span id="summTax">₹ 0.00</span>
+                        </div>
+                        <div class="flex justify-between text-blue-600 text-xs">
+                            <span>CGST (Central)</span>
+                            <span id="summCGST">₹ 0.00</span>
+                        </div>
+                        <div class="flex justify-between text-blue-600 text-xs">
+                            <span>SGST (State)</span>
+                            <span id="summSGST">₹ 0.00</span>
+                        </div>
+                    </div>
+
+                    <div class="flex justify-between text-green-600 font-medium">
+                        <span>Total Savings</span>
+                        <span id="summDiscount">- ₹ 0.00</span>
+                    </div>
+                </div>
+
+                <div class="border-t border-dashed border-gray-300 my-6"></div>
+
+                <div class="flex justify-between items-end">
+                    <span class="text-gray-800 font-bold text-lg">Grand Total</span>
+                    <span class="text-3xl font-bold text-indigo-600" id="summTotal">₹ 0.00</span>
+                </div>
+            </div>
+
+            <div class="p-6 bg-gray-50 border-t border-gray-200">
+                <button onclick="goToCheckout()" class="w-full py-4 bg-indigo-600 text-white font-bold rounded-xl shadow-lg shadow-indigo-200 hover:bg-indigo-700 transform transition-all active:scale-95 flex justify-center items-center">
+                    <span>Proceed to Checkout</span>
+                    <i class="fas fa-arrow-right ml-3"></i>
+                </button>
+                <button onclick="goBack()" class="w-full mt-3 py-3 text-gray-500 font-medium hover:text-gray-800 transition-colors">
+                    Back to POS
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. STATE MANAGEMENT ---
+        // We read/write to localStorage 'cart' to sync with pos.html
+        let cart = JSON.parse(localStorage.getItem('cart') || '[]');
+
+        // --- 2. INITIALIZATION ---
+        window.onload = function() {
+            renderCart();
+        };
+
+        // --- 3. RENDER LOGIC ---
+        function renderCart() {
+            const tbody = document.getElementById('cartTableBody');
+            tbody.innerHTML = '';
+
+            if (cart.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="7" class="px-6 py-20 text-center text-gray-400 flex flex-col items-center">
+                            <i class="fas fa-shopping-basket text-5xl mb-4 text-gray-200"></i>
+                            <p class="text-lg">Cart is empty</p>
+                            <button onclick="goBack()" class="mt-4 px-6 py-2 bg-indigo-50 text-indigo-600 rounded-lg font-bold hover:bg-indigo-100">
+                                Add Items
+                            </button>
+                        </td>
+                    </tr>`;
+                updateSummary();
+                return;
+            }
+
+            cart.forEach((item, index) => {
+                // Calculation per item
+                const unitPrice = parseFloat(item.price);
+                const qty = item.qty;
+                const discountPercent = item.discount_percent || 0;
+                const gstRate = item.gst || 0;
+
+                // Math Logic:
+                // 1. Base = Price * Qty
+                // 2. Discount Amount = Base * (Disc% / 100)
+                // 3. Taxable = Base - Discount
+                // 4. Tax Amount = Taxable * (GST% / 100)
+                // 5. Total = Taxable + Tax Amount
+
+                const baseTotal = unitPrice * qty;
+                const discountAmount = baseTotal * (discountPercent / 100);
+                const taxableAmount = baseTotal - discountAmount;
+                const taxAmount = taxableAmount * (gstRate / 100);
+                const finalTotal = taxableAmount + taxAmount;
+
+                // Save calculated values to object for summary
+                item.calculations = { discountAmount, taxAmount, finalTotal };
+
+                const row = document.createElement('tr');
+                row.className = "cart-row border-b border-gray-100 group";
+                row.innerHTML = `
+                    <td class="px-6 py-4">
+                        <div class="flex items-center">
+                            <div class="h-10 w-10 rounded bg-gray-100 flex items-center justify-center text-gray-400 mr-3">
+                                <i class="fas fa-box"></i>
+                            </div>
+                            <div>
+                                <div class="font-bold text-gray-800">${item.name}</div>
+                                <div class="text-xs text-gray-500">Bar: ${item.barcode || 'N/A'}</div>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="px-6 py-4 text-center text-gray-600">
+                        ₹ ${unitPrice.toFixed(2)}
+                    </td>
+                    <td class="px-6 py-4 text-center">
+                        <div class="inline-flex items-center border border-gray-300 rounded-lg bg-white">
+                            <button onclick="updateQty(${index}, -1)" class="px-3 py-1 hover:bg-gray-100 text-gray-600 rounded-l-lg">-</button>
+                            <input type="number" class="w-12 text-center text-sm font-bold border-none focus:ring-0 py-1" 
+                                   value="${qty}" onchange="manualQty(${index}, this.value)">
+                            <button onclick="updateQty(${index}, 1)" class="px-3 py-1 hover:bg-gray-100 text-gray-600 rounded-r-lg">+</button>
+                        </div>
+                    </td>
+                    <td class="px-6 py-4 text-center">
+                        <div class="relative w-24 mx-auto">
+                            <input type="number" min="0" max="100" class="w-full px-2 py-1 border border-gray-300 rounded text-center text-sm focus:border-indigo-500 focus:outline-none" 
+                                   value="${discountPercent}" onchange="updateDiscount(${index}, this.value)">
+                            <span class="absolute right-2 top-1.5 text-xs text-gray-400">%</span>
+                        </div>
+                    </td>
+                    <td class="px-6 py-4 text-center">
+                        <div class="text-xs font-bold text-gray-500">${gstRate}%</div>
+                        <div class="text-xs text-blue-600">₹ ${taxAmount.toFixed(2)}</div>
+                    </td>
+                    <td class="px-6 py-4 text-right font-bold text-gray-800">
+                        ₹ ${finalTotal.toFixed(2)}
+                    </td>
+                    <td class="px-6 py-4 text-center">
+                        <button onclick="removeItem(${index})" class="text-gray-300 hover:text-red-500 transition-colors p-2" title="Remove Item">
+                            <i class="fas fa-trash-alt"></i>
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(row);
+            });
+
+            updateSummary();
+        }
+
+        function updateSummary() {
+            let totalSubtotal = 0;
+            let totalDiscount = 0;
+            let totalTax = 0;
+            let grandTotal = 0;
+            let itemCount = 0;
+
+            cart.forEach(item => {
+                // Use stored calculations or re-calc
+                const unitPrice = parseFloat(item.price);
+                const qty = item.qty;
+                const discountPercent = item.discount_percent || 0;
+                const gstRate = item.gst || 0;
+
+                const baseTotal = unitPrice * qty;
+                const discountAmount = baseTotal * (discountPercent / 100);
+                const taxableAmount = baseTotal - discountAmount;
+                const taxAmount = taxableAmount * (gstRate / 100);
+                const finalTotal = taxableAmount + taxAmount;
+
+                totalSubtotal += baseTotal;
+                totalDiscount += discountAmount;
+                totalTax += taxAmount;
+                grandTotal += finalTotal;
+                itemCount += qty;
+            });
+
+            // Update DOM
+            document.getElementById('summCount').textContent = itemCount;
+            document.getElementById('summSubtotal').textContent = `₹ ${totalSubtotal.toFixed(2)}`;
+            document.getElementById('summDiscount').textContent = `- ₹ ${totalDiscount.toFixed(2)}`;
+            
+            document.getElementById('summTax').textContent = `₹ ${totalTax.toFixed(2)}`;
+            document.getElementById('summCGST').textContent = `₹ ${(totalTax/2).toFixed(2)}`;
+            document.getElementById('summSGST').textContent = `₹ ${(totalTax/2).toFixed(2)}`;
+            
+            document.getElementById('summTotal').textContent = `₹ ${grandTotal.toFixed(2)}`;
+
+            // Save state back to localStorage
+            localStorage.setItem('cart', JSON.stringify(cart));
+        }
+
+        // --- 4. ACTIONS ---
+
+        function updateQty(index, delta) {
+            const item = cart[index];
+            const newQty = item.qty + delta;
+            
+            // Stock check if available
+            if (delta > 0 && item.stock && newQty > item.stock) {
+                alert(`Only ${item.stock} items in stock!`);
+                return;
+            }
+
+            if (newQty <= 0) {
+                if(confirm("Remove this item?")) {
+                    cart.splice(index, 1);
+                }
+            } else {
+                item.qty = newQty;
+            }
+            renderCart();
+        }
+
+        function manualQty(index, value) {
+            const val = parseInt(value);
+            if (val > 0) {
+                // Stock check
+                if (cart[index].stock && val > cart[index].stock) {
+                    alert(`Only ${cart[index].stock} items in stock!`);
+                    cart[index].qty = cart[index].stock;
+                } else {
+                    cart[index].qty = val;
+                }
+            } else {
+                cart.splice(index, 1);
+            }
+            renderCart();
+        }
+
+        function updateDiscount(index, value) {
+            let val = parseFloat(value);
+            if (val < 0) val = 0;
+            if (val > 100) val = 100;
+            
+            cart[index].discount_percent = val;
+            renderCart();
+        }
+
+        function removeItem(index) {
+            if(confirm("Are you sure you want to remove this item?")) {
+                cart.splice(index, 1);
+                renderCart();
+            }
+        }
+
+        function clearCart() {
+            if(confirm("Clear the entire order?")) {
+                cart = [];
+                renderCart();
+            }
+        }
+
+        function goBack() {
+            window.location.href = 'pos.html';
+        }
+
+        function goToCheckout() {
+            if (cart.length === 0) {
+                alert("Cart is empty!");
+                return;
+            }
+            // Save final state
+            localStorage.setItem('cart', JSON.stringify(cart));
+            // Navigate to checkout
+            window.location.href = 'checkout.html';
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RetailPro - Supplier Management</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        body { font-family: 'Segoe UI', system-ui, sans-serif; }
+        .nav-item.active { background-color: #4338ca; border-right: 4px solid #818cf8; }
+        
+        /* Modal Transitions */
+        .modal { transition: opacity 0.25s ease; }
+        body.modal-active { overflow-x: hidden; overflow-y: hidden !important; }
+        
+        /* Status Badges */
+        .badge-positive { background-color: #dcfce7; color: #166534; } /* Green */
+        .badge-negative { background-color: #fee2e2; color: #991b1b; } /* Red */
+    </style>
+</head>
+<body class="bg-gray-100 flex h-screen overflow-hidden">
+
+    <aside class="w-64 bg-gray-900 text-white flex-shrink-0 hidden md:flex flex-col">
+        <div class="p-6 border-b border-gray-800 flex items-center">
+            <div class="w-8 h-8 rounded bg-indigo-500 flex items-center justify-center mr-3">
+                <i class="fas fa-store"></i>
+            </div>
+            <div>
+                <h1 class="text-xl font-bold tracking-wide">RetailPro</h1>
+                <p class="text-xs text-gray-400">Admin Control Center</p>
+            </div>
+        </div>
+
+        <nav class="flex-1 mt-6 overflow-y-auto">
+            <a href="dashboard.html" class="nav-item flex items-center px-6 py-3 text-gray-400 hover:bg-gray-800 hover:text-white transition-colors">
+                <i class="fas fa-tachometer-alt w-6"></i>
+                <span>Dashboard</span>
+            </a>
+            <a href="inventory.html" class="nav-item flex items-center px-6 py-3 text-gray-400 hover:bg-gray-800 hover:text-white transition-colors">
+                <i class="fas fa-boxes w-6"></i>
+                <span>Inventory</span>
+            </a>
+            <a href="suppliers.html" class="nav-item active flex items-center px-6 py-3 text-white bg-gray-800 transition-colors">
+                <i class="fas fa-truck w-6"></i>
+                <span class="font-medium">Suppliers</span>
+            </a>
+            <a href="reports.html" class="nav-item flex items-center px-6 py-3 text-gray-400 hover:bg-gray-800 hover:text-white transition-colors">
+                <i class="fas fa-chart-line w-6"></i>
+                <span>Reports</span>
+            </a>
+            <a href="users.html" class="nav-item flex items-center px-6 py-3 text-gray-400 hover:bg-gray-800 hover:text-white transition-colors">
+                <i class="fas fa-users w-6"></i>
+                <span>Users</span>
+            </a>
+            <a href="settings.html" class="nav-item flex items-center px-6 py-3 text-gray-400 hover:bg-gray-800 hover:text-white transition-colors">
+                <i class="fas fa-cog w-6"></i>
+                <span>Settings</span>
+            </a>
+        </nav>
+
+        <div class="p-4 border-t border-gray-800">
+            <button onclick="logout()" class="flex items-center w-full px-4 py-2 text-sm font-medium text-red-400 bg-gray-800 rounded-lg hover:bg-red-500 hover:text-white transition-colors">
+                <i class="fas fa-sign-out-alt w-5"></i>
+                Logout
+            </button>
+        </div>
+    </aside>
+
+    <main class="flex-1 flex flex-col h-screen overflow-hidden relative">
+        
+        <header class="bg-white shadow-sm z-10 px-8 py-4 flex justify-between items-center">
+            <h2 class="text-2xl font-bold text-gray-800">Supplier Management</h2>
+            <div class="flex items-center space-x-4">
+                <div class="text-right">
+                    <p class="text-sm font-bold text-gray-700" id="userName">Admin</p>
+                    <p class="text-xs text-gray-500">Procurement</p>
+                </div>
+            </div>
+        </header>
+
+        <div class="flex-1 overflow-auto bg-gray-50 p-8">
+            
+            <div class="flex flex-col md:flex-row justify-between items-center mb-6 space-y-4 md:space-y-0">
+                <div class="relative w-full md:w-96">
+                    <i class="fas fa-search absolute left-4 top-3.5 text-gray-400"></i>
+                    <input type="text" id="supplierSearch" 
+                        class="w-full pl-11 pr-4 py-3 bg-white border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 shadow-sm"
+                        placeholder="Search suppliers by name or phone...">
+                </div>
+                
+                <div class="flex space-x-3">
+                    <button onclick="loadSuppliers()" class="px-4 py-2 bg-white border border-gray-300 text-gray-600 rounded-lg hover:bg-gray-50 font-medium">
+                        <i class="fas fa-sync-alt mr-2"></i> Refresh
+                    </button>
+                    <button onclick="toggleModal('addSupplierModal')" class="px-6 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 font-bold shadow-lg shadow-indigo-200 flex items-center">
+                        <i class="fas fa-plus mr-2"></i> New Supplier
+                    </button>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-gray-50 text-gray-600 text-xs uppercase tracking-wider font-semibold border-b border-gray-200">
+                                <th class="px-6 py-4">Supplier Details</th>
+                                <th class="px-6 py-4">Contact Person</th>
+                                <th class="px-6 py-4">GSTIN</th>
+                                <th class="px-6 py-4 text-right">Balance Due</th>
+                                <th class="px-6 py-4 text-center">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="suppliersTableBody" class="divide-y divide-gray-100 text-sm">
+                            <tr>
+                                <td colspan="5" class="px-6 py-12 text-center text-gray-400">
+                                    <i class="fas fa-circle-notch fa-spin text-2xl mb-2"></i>
+                                    <p>Loading suppliers...</p>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <div id="addSupplierModal" class="modal opacity-0 pointer-events-none fixed w-full h-full top-0 left-0 flex items-center justify-center z-50">
+        <div class="modal-overlay absolute w-full h-full bg-black opacity-50"></div>
+        
+        <div class="modal-container bg-white w-11/12 md:max-w-xl mx-auto rounded-xl shadow-2xl z-50 overflow-y-auto max-h-[90vh]">
+            
+            <div class="modal-content py-4 text-left px-6 border-b">
+                <div class="flex justify-between items-center pb-3">
+                    <p class="text-2xl font-bold text-gray-800">Add New Supplier</p>
+                    <div class="modal-close cursor-pointer z-50" onclick="toggleModal('addSupplierModal')">
+                        <i class="fas fa-times text-gray-500 hover:text-red-500"></i>
+                    </div>
+                </div>
+            </div>
+
+            <div class="px-6 py-4">
+                <form id="addSupplierForm" class="space-y-4">
+                    
+                    <div>
+                        <label class="block text-gray-700 text-sm font-bold mb-2">Company/Supplier Name *</label>
+                        <input type="text" name="name" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-indigo-500" placeholder="e.g. Metro Wholesalers" required>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-gray-700 text-sm font-bold mb-2">Contact Person</label>
+                            <input type="text" name="contact_person" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-indigo-500">
+                        </div>
+                        <div>
+                            <label class="block text-gray-700 text-sm font-bold mb-2">Phone Number</label>
+                            <input type="tel" name="phone" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-indigo-500" placeholder="+91 999...">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-gray-700 text-sm font-bold mb-2">Email</label>
+                            <input type="email" name="email" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-indigo-500">
+                        </div>
+                        <div>
+                            <label class="block text-gray-700 text-sm font-bold mb-2">GSTIN</label>
+                            <input type="text" name="gstin" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-indigo-500 uppercase">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-gray-700 text-sm font-bold mb-2">Address</label>
+                        <textarea name="address" rows="2" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-indigo-500"></textarea>
+                    </div>
+
+                </form>
+                
+                <div id="formError" class="mt-4 text-center text-red-500 text-sm hidden"></div>
+            </div>
+
+            <div class="flex justify-end pt-2 pb-6 px-6 bg-gray-50 rounded-b-xl border-t">
+                <button onclick="toggleModal('addSupplierModal')" class="px-4 py-2 bg-transparent p-3 rounded-lg text-indigo-500 hover:bg-gray-100 hover:text-indigo-400 mr-2 font-bold">Cancel</button>
+                <button onclick="submitSupplier()" id="saveBtn" class="px-6 py-2 bg-indigo-600 rounded-lg text-white font-bold hover:bg-indigo-700 shadow-lg">Save Supplier</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. GLOBAL STATE & AUTH ---
+        let allSuppliers = [];
+        const token = localStorage.getItem('token');
+        const user = JSON.parse(localStorage.getItem('user') || '{}');
+
+        if (!token || user.role !== 'admin') {
+            window.location.href = '/';
+        }
+        
+        document.getElementById('userName').textContent = user.full_name || 'Admin';
+
+        // --- 2. LOAD DATA ---
+        window.onload = function() {
+            loadSuppliers();
+        };
+
+        async function loadSuppliers() {
+            const tableBody = document.getElementById('suppliersTableBody');
+            tableBody.innerHTML = '<tr><td colspan="5" class="px-6 py-12 text-center text-gray-400"><i class="fas fa-circle-notch fa-spin text-2xl mb-2"></i><p>Fetching supplier data...</p></td></tr>';
+
+            try {
+                // IMPORTANT: Ensure you have added the route '/api/suppliers' in your main.py
+                const response = await fetch('/api/suppliers', {
+                    method: 'GET',
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                
+                const result = await response.json();
+                
+                if (result.status === 'success') {
+                    allSuppliers = result.data;
+                    renderTable(allSuppliers);
+                } else {
+                    // Fallback for demo if API route is missing
+                    console.warn('API Warning:', result.message);
+                    tableBody.innerHTML = `<tr><td colspan="5" class="px-6 py-12 text-center text-red-500"><i class="fas fa-exclamation-circle mb-2"></i><br>Failed to load. Check API connection.</td></tr>`;
+                }
+            } catch (error) {
+                console.error("Network error:", error);
+                tableBody.innerHTML = '<tr><td colspan="5" class="px-6 py-12 text-center text-red-400">Network Error. Is the backend running?</td></tr>';
+            }
+        }
+
+        // --- 3. RENDER TABLE ---
+        function renderTable(suppliers) {
+            const tableBody = document.getElementById('suppliersTableBody');
+            tableBody.innerHTML = '';
+
+            if (suppliers.length === 0) {
+                tableBody.innerHTML = `<tr><td colspan="5" class="px-6 py-8 text-center text-gray-500">No suppliers found. Click "New Supplier" to add one.</td></tr>`;
+                return;
+            }
+
+            suppliers.forEach(s => {
+                const balance = parseFloat(s.balance || 0);
+                // Badge logic: Red if we owe them money (>0), Green if clear (<=0)
+                const balanceClass = balance > 0 ? 'text-red-600 font-bold' : 'text-green-600 font-medium';
+
+                const row = document.createElement('tr');
+                row.className = "hover:bg-gray-50 border-b border-gray-100 group";
+                
+                row.innerHTML = `
+                    <td class="px-6 py-4">
+                        <div class="font-bold text-gray-900">${s.name}</div>
+                        <div class="text-xs text-gray-500"><i class="fas fa-envelope mr-1"></i> ${s.email || '-'}</div>
+                    </td>
+                    <td class="px-6 py-4">
+                        <div class="text-sm text-gray-800">${s.contact_person || 'N/A'}</div>
+                        <div class="text-xs text-gray-500"><i class="fas fa-phone-alt mr-1"></i> ${s.phone || '-'}</div>
+                    </td>
+                    <td class="px-6 py-4 font-mono text-gray-600 text-sm">
+                        ${s.gstin || '<span class="text-gray-400 italic">No GSTIN</span>'}
+                    </td>
+                    <td class="px-6 py-4 text-right ${balanceClass}">
+                        ₹ ${balance.toFixed(2)}
+                    </td>
+                    <td class="px-6 py-4 text-center opacity-70 group-hover:opacity-100 transition-opacity">
+                        <button onclick="viewHistory(${s.id})" class="text-indigo-600 hover:bg-indigo-50 p-2 rounded-lg mr-1" title="Purchase History">
+                            <i class="fas fa-history"></i>
+                        </button>
+                        <button onclick="editSupplier(${s.id})" class="text-gray-500 hover:bg-gray-100 p-2 rounded-lg" title="Edit">
+                            <i class="fas fa-edit"></i>
+                        </button>
+                    </td>
+                `;
+                tableBody.appendChild(row);
+            });
+        }
+
+        // --- 4. ADD SUPPLIER LOGIC ---
+        async function submitSupplier() {
+            const form = document.getElementById('addSupplierForm');
+            const errorDiv = document.getElementById('formError');
+            const btn = document.getElementById('saveBtn');
+
+            // 1. Validate
+            const name = form.name.value.trim();
+            if (!name) {
+                errorDiv.textContent = "Company Name is required";
+                errorDiv.classList.remove('hidden');
+                return;
+            }
+
+            // 2. Prepare Payload
+            const payload = {
+                name: name,
+                contact_person: form.contact_person.value.trim(),
+                phone: form.phone.value.trim(),
+                email: form.email.value.trim(),
+                gstin: form.gstin.value.trim().toUpperCase(),
+                address: form.address.value.trim()
+            };
+
+            // 3. Send
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Saving...';
+            errorDiv.classList.add('hidden');
+
+            try {
+                // Ensure '/api/suppliers' accepts POST in main.py
+                const response = await fetch('/api/suppliers', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify(payload)
+                });
+
+                const result = await response.json();
+
+                if (result.status === 'success') {
+                    toggleModal('addSupplierModal');
+                    form.reset();
+                    loadSuppliers(); // Refresh list
+                    alert('Supplier Added Successfully!');
+                } else {
+                    errorDiv.textContent = result.message || "Failed to save.";
+                    errorDiv.classList.remove('hidden');
+                }
+            } catch (error) {
+                errorDiv.textContent = "Network Error.";
+                errorDiv.classList.remove('hidden');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = 'Save Supplier';
+            }
+        }
+
+        // --- 5. SEARCH LOGIC ---
+        document.getElementById('supplierSearch').addEventListener('input', (e) => {
+            const term = e.target.value.toLowerCase();
+            const filtered = allSuppliers.filter(s => 
+                s.name.toLowerCase().includes(term) || 
+                (s.phone && s.phone.includes(term)) ||
+                (s.contact_person && s.contact_person.toLowerCase().includes(term))
+            );
+            renderTable(filtered);
+        });
+
+        // --- 6. UTILITIES ---
+        function toggleModal(modalID) {
+            const modal = document.getElementById(modalID);
+            modal.classList.toggle('opacity-0');
+            modal.classList.toggle('pointer-events-none');
+            document.body.classList.toggle('modal-active');
+            document.getElementById('formError').classList.add('hidden');
+        }
+
+        function viewHistory(id) {
+            alert("Order History feature coming in next update!");
+            // Future implementation: window.location.href = `purchase_history.html?supplier=${id}`;
+        }
+        
+        function editSupplier(id) {
+            alert("Edit feature coming in next update!");
+        }
+
+        function logout() {
+            localStorage.removeItem('token');
+            localStorage.removeItem('user');
+            window.location.href = '/';
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RetailPro - User Management</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        body { font-family: 'Segoe UI', system-ui, sans-serif; }
+        .nav-item.active { background-color: #4338ca; border-right: 4px solid #818cf8; }
+        
+        /* Modal Transitions */
+        .modal { transition: opacity 0.25s ease; }
+        body.modal-active { overflow-x: hidden; overflow-y: hidden !important; }
+    </style>
+</head>
+<body class="bg-gray-100 flex h-screen overflow-hidden">
+
+    <aside class="w-64 bg-gray-900 text-white flex-shrink-0 hidden md:flex flex-col">
+        <div class="p-6 border-b border-gray-800 flex items-center">
+            <div class="w-8 h-8 rounded bg-indigo-500 flex items-center justify-center mr-3">
+                <i class="fas fa-store"></i>
+            </div>
+            <div>
+                <h1 class="text-xl font-bold tracking-wide">RetailPro</h1>
+                <p class="text-xs text-gray-400">Admin Control Center</p>
+            </div>
+        </div>
+
+        <nav class="flex-1 mt-6 overflow-y-auto">
+            <a href="dashboard.html" class="nav-item flex items-center px-6 py-3 text-gray-400 hover:bg-gray-800 hover:text-white transition-colors">
+                <i class="fas fa-tachometer-alt w-6"></i>
+                <span>Dashboard</span>
+            </a>
+            <a href="inventory.html" class="nav-item flex items-center px-6 py-3 text-gray-400 hover:bg-gray-800 hover:text-white transition-colors">
+                <i class="fas fa-boxes w-6"></i>
+                <span>Inventory</span>
+            </a>
+            <a href="suppliers.html" class="nav-item flex items-center px-6 py-3 text-gray-400 hover:bg-gray-800 hover:text-white transition-colors">
+                <i class="fas fa-truck w-6"></i>
+                <span>Suppliers</span>
+            </a>
+            <a href="reports.html" class="nav-item flex items-center px-6 py-3 text-gray-400 hover:bg-gray-800 hover:text-white transition-colors">
+                <i class="fas fa-chart-line w-6"></i>
+                <span>Reports</span>
+            </a>
+            <a href="users.html" class="nav-item active flex items-center px-6 py-3 text-white bg-gray-800 transition-colors">
+                <i class="fas fa-users w-6"></i>
+                <span class="font-medium">Users</span>
+            </a>
+            <a href="settings.html" class="nav-item flex items-center px-6 py-3 text-gray-400 hover:bg-gray-800 hover:text-white transition-colors">
+                <i class="fas fa-cog w-6"></i>
+                <span>Settings</span>
+            </a>
+        </nav>
+
+        <div class="p-4 border-t border-gray-800">
+            <button onclick="logout()" class="flex items-center w-full px-4 py-2 text-sm font-medium text-red-400 bg-gray-800 rounded-lg hover:bg-red-500 hover:text-white transition-colors">
+                <i class="fas fa-sign-out-alt w-5"></i>
+                Logout
+            </button>
+        </div>
+    </aside>
+
+    <main class="flex-1 flex flex-col h-screen overflow-hidden relative">
+        
+        <header class="bg-white shadow-sm z-10 px-8 py-4 flex justify-between items-center">
+            <h2 class="text-2xl font-bold text-gray-800">User Management</h2>
+            <div class="flex items-center space-x-4">
+                <div class="text-right">
+                    <p class="text-sm font-bold text-gray-700" id="userName">Admin</p>
+                    <p class="text-xs text-gray-500">Security Access</p>
+                </div>
+            </div>
+        </header>
+
+        <div class="flex-1 overflow-auto bg-gray-50 p-8">
+            
+            <div class="flex flex-col md:flex-row justify-between items-center mb-6 space-y-4 md:space-y-0">
+                <div class="relative w-full md:w-96">
+                    <i class="fas fa-search absolute left-4 top-3.5 text-gray-400"></i>
+                    <input type="text" id="userSearch" 
+                        class="w-full pl-11 pr-4 py-3 bg-white border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 shadow-sm"
+                        placeholder="Search by name or username...">
+                </div>
+                
+                <div class="flex space-x-3">
+                    <button onclick="loadUsers()" class="px-4 py-2 bg-white border border-gray-300 text-gray-600 rounded-lg hover:bg-gray-50 font-medium">
+                        <i class="fas fa-sync-alt mr-2"></i> Refresh
+                    </button>
+                    <button onclick="toggleModal('addUserModal')" class="px-6 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 font-bold shadow-lg shadow-indigo-200 flex items-center">
+                        <i class="fas fa-user-plus mr-2"></i> Add User
+                    </button>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-gray-50 text-gray-600 text-xs uppercase tracking-wider font-semibold border-b border-gray-200">
+                                <th class="px-6 py-4">User Details</th>
+                                <th class="px-6 py-4">Role</th>
+                                <th class="px-6 py-4">Status</th>
+                                <th class="px-6 py-4">Last Login</th>
+                                <th class="px-6 py-4 text-center">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="usersTableBody" class="divide-y divide-gray-100 text-sm">
+                            <tr>
+                                <td colspan="5" class="px-6 py-12 text-center text-gray-400">
+                                    <i class="fas fa-circle-notch fa-spin text-2xl mb-2"></i>
+                                    <p>Loading users...</p>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <div id="addUserModal" class="modal opacity-0 pointer-events-none fixed w-full h-full top-0 left-0 flex items-center justify-center z-50">
+        <div class="modal-overlay absolute w-full h-full bg-black opacity-50"></div>
+        
+        <div class="modal-container bg-white w-11/12 md:max-w-lg mx-auto rounded-xl shadow-2xl z-50 overflow-y-auto max-h-[90vh]">
+            
+            <div class="modal-content py-4 text-left px-6 border-b">
+                <div class="flex justify-between items-center pb-3">
+                    <p class="text-2xl font-bold text-gray-800">Add New User</p>
+                    <div class="modal-close cursor-pointer z-50" onclick="toggleModal('addUserModal')">
+                        <i class="fas fa-times text-gray-500 hover:text-red-500"></i>
+                    </div>
+                </div>
+            </div>
+
+            <div class="px-6 py-4">
+                <form id="addUserForm" class="space-y-4">
+                    
+                    <div>
+                        <label class="block text-gray-700 text-sm font-bold mb-2">Full Name *</label>
+                        <input type="text" name="full_name" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-indigo-500" placeholder="e.g. John Doe" required>
+                    </div>
+
+                    <div>
+                        <label class="block text-gray-700 text-sm font-bold mb-2">Username *</label>
+                        <input type="text" name="username" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-indigo-500" placeholder="e.g. cashier1" required>
+                    </div>
+
+                    <div>
+                        <label class="block text-gray-700 text-sm font-bold mb-2">Password *</label>
+                        <input type="password" name="password" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-indigo-500" placeholder="Minimum 6 characters" required>
+                    </div>
+
+                    <div>
+                        <label class="block text-gray-700 text-sm font-bold mb-2">Role *</label>
+                        <select name="role" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-indigo-500 bg-white">
+                            <option value="cashier">Cashier (POS Access Only)</option>
+                            <option value="admin">Admin (Full Access)</option>
+                        </select>
+                        <p class="text-xs text-gray-500 mt-1">Admins can access Dashboard, Inventory & Settings.</p>
+                    </div>
+
+                </form>
+                
+                <div id="formError" class="mt-4 text-center text-red-500 text-sm hidden"></div>
+            </div>
+
+            <div class="flex justify-end pt-2 pb-6 px-6 bg-gray-50 rounded-b-xl border-t">
+                <button onclick="toggleModal('addUserModal')" class="px-4 py-2 bg-transparent p-3 rounded-lg text-indigo-500 hover:bg-gray-100 hover:text-indigo-400 mr-2 font-bold">Cancel</button>
+                <button onclick="submitUser()" id="saveBtn" class="px-6 py-2 bg-indigo-600 rounded-lg text-white font-bold hover:bg-indigo-700 shadow-lg">Create User</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. GLOBAL STATE & AUTH ---
+        let allUsers = [];
+        const token = localStorage.getItem('token');
+        const user = JSON.parse(localStorage.getItem('user') || '{}');
+
+        if (!token || user.role !== 'admin') {
+            window.location.href = '/';
+        }
+        
+        document.getElementById('userName').textContent = user.full_name || 'Admin';
+
+        // --- 2. LOAD DATA ---
+        window.onload = function() {
+            loadUsers();
+        };
+
+        async function loadUsers() {
+            const tableBody = document.getElementById('usersTableBody');
+            tableBody.innerHTML = '<tr><td colspan="5" class="px-6 py-12 text-center text-gray-400"><i class="fas fa-circle-notch fa-spin text-2xl mb-2"></i><p>Fetching user directory...</p></td></tr>';
+
+            try {
+                // Ensure '/api/users' endpoint exists in main.py
+                const response = await fetch('/api/users', {
+                    method: 'GET',
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                
+                const result = await response.json();
+                
+                if (result.status === 'success') {
+                    allUsers = result.data;
+                    renderTable(allUsers);
+                } else {
+                    tableBody.innerHTML = `<tr><td colspan="5" class="px-6 py-12 text-center text-red-500">Failed to load users: ${result.message}</td></tr>`;
+                }
+            } catch (error) {
+                console.error("Network error:", error);
+                // Fallback for demo
+                tableBody.innerHTML = '<tr><td colspan="5" class="px-6 py-12 text-center text-red-400">Network Error. Check console.</td></tr>';
+            }
+        }
+
+        // --- 3. RENDER TABLE ---
+        function renderTable(users) {
+            const tableBody = document.getElementById('usersTableBody');
+            tableBody.innerHTML = '';
+
+            if (users.length === 0) {
+                tableBody.innerHTML = `<tr><td colspan="5" class="px-6 py-8 text-center text-gray-500">No users found.</td></tr>`;
+                return;
+            }
+
+            users.forEach(u => {
+                const isActive = u.is_active === 1 || u.is_active === true;
+                const roleBadgeClass = u.role === 'admin' ? 'bg-purple-100 text-purple-700 border-purple-200' : 'bg-blue-100 text-blue-700 border-blue-200';
+                const statusClass = isActive ? 'text-green-600' : 'text-red-500';
+                const statusText = isActive ? 'Active' : 'Deactivated';
+                const lastLogin = u.last_login ? new Date(u.last_login).toLocaleString() : 'Never';
+
+                const row = document.createElement('tr');
+                row.className = "hover:bg-gray-50 border-b border-gray-100";
+                
+                row.innerHTML = `
+                    <td class="px-6 py-4">
+                        <div class="flex items-center">
+                            <div class="h-10 w-10 rounded-full bg-gray-200 flex items-center justify-center text-gray-500 font-bold mr-3">
+                                ${u.full_name.charAt(0).toUpperCase()}
+                            </div>
+                            <div>
+                                <div class="font-bold text-gray-900">${u.full_name}</div>
+                                <div class="text-xs text-gray-500">@${u.username}</div>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="px-6 py-4">
+                        <span class="px-3 py-1 text-xs font-bold rounded-full border ${roleBadgeClass} uppercase tracking-wide">
+                            ${u.role}
+                        </span>
+                    </td>
+                    <td class="px-6 py-4">
+                        <div class="flex items-center ${statusClass}">
+                            <i class="fas fa-circle text-[8px] mr-2"></i>
+                            <span class="font-medium">${statusText}</span>
+                        </div>
+                    </td>
+                    <td class="px-6 py-4 text-sm text-gray-500">
+                        ${lastLogin}
+                    </td>
+                    <td class="px-6 py-4 text-center">
+                        <button onclick="toggleStatus(${u.id}, ${isActive})" 
+                            class="text-sm border px-3 py-1 rounded-lg transition-colors ${isActive ? 'border-red-200 text-red-500 hover:bg-red-50' : 'border-green-200 text-green-600 hover:bg-green-50'}"
+                            ${u.username === 'admin' ? 'disabled title="Cannot deactivate Super Admin" class="opacity-50 cursor-not-allowed text-sm border px-3 py-1 rounded-lg bg-gray-50"' : ''}>
+                            ${isActive ? 'Deactivate' : 'Activate'}
+                        </button>
+                    </td>
+                `;
+                tableBody.appendChild(row);
+            });
+        }
+
+        // --- 4. ADD USER LOGIC ---
+        async function submitUser() {
+            const form = document.getElementById('addUserForm');
+            const errorDiv = document.getElementById('formError');
+            const btn = document.getElementById('saveBtn');
+
+            // Validate
+            if (!form.full_name.value || !form.username.value || !form.password.value) {
+                errorDiv.textContent = "All fields are required";
+                errorDiv.classList.remove('hidden');
+                return;
+            }
+
+            if (form.password.value.length < 6) {
+                errorDiv.textContent = "Password must be at least 6 characters";
+                errorDiv.classList.remove('hidden');
+                return;
+            }
+
+            const payload = {
+                full_name: form.full_name.value.trim(),
+                username: form.username.value.trim(),
+                password: form.password.value,
+                role: form.role.value
+            };
+
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Creating...';
+            errorDiv.classList.add('hidden');
+
+            try {
+                const response = await fetch('/api/users', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify(payload)
+                });
+
+                const result = await response.json();
+
+                if (result.status === 'success') {
+                    toggleModal('addUserModal');
+                    form.reset();
+                    loadUsers();
+                    alert(`User ${payload.username} created successfully!`);
+                } else {
+                    errorDiv.textContent = result.message || "Failed to create user.";
+                    errorDiv.classList.remove('hidden');
+                }
+            } catch (error) {
+                errorDiv.textContent = "Network Error.";
+                errorDiv.classList.remove('hidden');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = 'Create User';
+            }
+        }
+
+        async function toggleStatus(userId, currentStatus) {
+            if(!confirm(`Are you sure you want to ${currentStatus ? 'DEACTIVATE' : 'ACTIVATE'} this user?`)) return;
+
+            try {
+                // Ensure '/api/users/toggle/<id>' endpoint exists
+                const response = await fetch(`/api/users/toggle/${userId}`, {
+                    method: 'POST',
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                
+                const result = await response.json();
+                
+                if (result.status === 'success') {
+                    loadUsers(); // Refresh table
+                } else {
+                    alert("Error: " + result.message);
+                }
+            } catch (e) {
+                console.error(e);
+                alert("Action failed due to network error");
+            }
+        }
+
+        // --- 5. SEARCH LOGIC ---
+        document.getElementById('userSearch').addEventListener('input', (e) => {
+            const term = e.target.value.toLowerCase();
+            const filtered = allUsers.filter(u => 
+                u.full_name.toLowerCase().includes(term) || 
+                u.username.toLowerCase().includes(term)
+            );
+            renderTable(filtered);
+        });
+
+        // --- 6. UTILITIES ---
+        function toggleModal(modalID) {
+            const modal = document.getElementById(modalID);
+            modal.classList.toggle('opacity-0');
+            modal.classList.toggle('pointer-events-none');
+            document.body.classList.toggle('modal-active');
+            document.getElementById('formError').classList.add('hidden');
+        }
+
+        function logout() {
+            localStorage.removeItem('token');
+            localStorage.removeItem('user');
+            window.location.href = '/';
+        }
+    </script>
+</body>
+</html>
